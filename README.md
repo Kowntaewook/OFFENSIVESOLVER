@@ -1,22 +1,33 @@
-# OFFENSIVESOLVER
+<div align="center">
+  <img src="web/public/brand/fao-mascot-fangs.png" width="64" alt="OFFENSIVESOLVER mark">
+  <h1>OFFENSIVESOLVER</h1>
+  <p><strong>AI 병렬 CTF 풀이 관제실</strong></p>
+  <p>문제를 감지한다. 병렬로 푼다. CTFd 승인과 근거로 끝낸다.</p>
+  <p>
+    <a href="#빠른-시작">빠른 시작</a> ·
+    <a href="#풀이-흐름">풀이 흐름</a> ·
+    <a href="#ctfd-연결">CTFd 연결</a> ·
+    <a href="#실시간-화면">실시간 화면</a>
+  </p>
+</div>
 
-AI 병렬 CTF 풀이 관제실
+OFFENSIVESOLVER는 CTFd 대회 페이지를 로컬 작업공간으로 연결한다. 문제가 공개되면 분야별 solver를 독립 Docker 작업공간에서 병렬 실행하고, 관찰·도구 trace·제출 결과를 한 화면에 보존한다. CTFd가 `CORRECT` 또는 `ALREADY SOLVED`로 확인한 경우에만 해결로 기록하며, 상세 Markdown 롸업은 운영자가 요청한 순간에만 생성한다.
 
-허가된 CTFd 문제를 감지하고, 분야별 에이전트를 병렬로 실행하고, 실제 CTFd 승인과 근거 기록으로 풀이를 완성한다.
+## 실시간 화면
 
-[빠른 시작](#빠른-시작) · [풀이 흐름](#풀이-흐름) · [CTFd 연결](#ctfd-연결) · [모델과 데이터 제어](#모델과-데이터-제어)
+아래 이미지는 빈 목업이 아니라, 로컬 CTFd 호환 서버에 6개 문제를 공개하고 OFFENSIVESOLVER watcher와 6개 작업자를 실제로 실행하는 동안 캡처한 화면이다. 외부 대회나 외부 문제 서버에는 연결하지 않았다.
 
-OFFENSIVESOLVER는 CTFd 대회 페이지를 로컬 작업공간으로 연결한다. 문제를 공개 즉시 감지하고, Crypto·Web·Reverse·Pwn·Forensics·Misc 에이전트를 독립 Docker 작업공간에서 동시에 실행한다. 각 에이전트의 관찰과 도구 trace를 보존하고, CTFd가 `CORRECT` 또는 `ALREADY SOLVED`로 확인한 경우에만 해결로 기록한다. 승인 후 운영자가 요청한 때에만 상세 Markdown 롸업을 생성한다.
+### 문제 큐와 병렬 실행
 
-## 화면
+[![실제 로컬 CTFd 감시 중인 OFFENSIVESOLVER 대시보드](docs/images/live-dashboard.png)](docs/images/live-dashboard.png)
 
-| 문제 큐 | 에이전트 trace |
-| --- | --- |
-| 실시간 감지·분류·승인 상태 | 모델별 도구 호출과 관찰 근거 |
+### 활성 에이전트
 
-| 롸업 생성 | 설정 |
-| --- | --- |
-| 승인된 문제에서만 `.md` 생성 | CTFd, ChatGPT, API, Ollama 연결 |
+[![실행 중인 OFFENSIVESOLVER 에이전트 화면](docs/images/live-agents.png)](docs/images/live-agents.png)
+
+### 활동 기록
+
+[![CTFd 연결과 작업자 시작 이벤트가 기록된 OFFENSIVESOLVER 활동 화면](docs/images/live-activity.png)](docs/images/live-activity.png)
 
 ## 빠른 시작
 
