@@ -1,0 +1,5 @@
+export const intlLocale = "ko-KR";
+
+export function t(message: string): string {
+  return message;
+}

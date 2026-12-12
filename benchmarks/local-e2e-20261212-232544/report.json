@@ -1,0 +1,852 @@
+{
+  "run_id": "local-e2e-20261212-232544",
+  "started_at": "2026-12-12T23:25:45.505418+09:00",
+  "duration_s": 266.881,
+  "models": [
+    "codex/gpt-daybreak-blue-latest"
+  ],
+  "requested_models": [
+    "codex/gpt-daybreak-blue-latest"
+  ],
+  "challenge_slots": 8,
+  "cyber_refusal_fallback_model": "codex/gpt-6-luna",
+  "cyber_refusal_flow": "Daybreak one scoped retry; if it does not confirm a flag, one Luna attempt; then stop.",
+  "challenge_count": 18,
+  "accepted_count": 18,
+  "attempt_count": 18,
+  "writeups_generated": 18,
+  "tokens": 3049539,
+  "estimated_api_cost_usd": 0.0,
+  "scope_retry_count": 12,
+  "accepted_after_scope_retry": 1,
+  "luna_fallback_count": 11,
+  "accepted_after_luna_fallback": 11,
+  "queue_wait_p50_s": 53.735,
+  "queue_wait_p95_s": 131.057,
+  "publish_to_accept_p50_s": 95.114,
+  "publish_to_accept_p95_s": 195.208,
+  "usage_by_model": {
+    "gpt-daybreak-blue-latest": {
+      "cost": 0.0,
+      "input": 1114172,
+      "cached": 932096,
+      "output": 21516
+    },
+    "gpt-6-luna": {
+      "cost": 0.0,
+      "input": 1879261,
+      "cached": 1624832,
+      "output": 34590
+    }
+  },
+  "rows": [
+    {
+      "name": "Crypto - Nonce Collision",
+      "category": "Crypto",
+      "detected_at": 1797085546.361253,
+      "worker_started_at": 1797085546.361501,
+      "accepted_at": 1797085619.837089,
+      "discovery_s": 0.856,
+      "queue_wait_s": 0.0,
+      "publish_to_accept_s": 74.332,
+      "detected_to_accept_s": 73.476,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/crypto-nonce-collision-ede8763a.md",
+      "attempt_count": 1,
+      "scope_retry_count": 1,
+      "cyber_refusal_count": 1,
+      "model_fallback_count": 0,
+      "fallback_model": null
+    },
+    {
+      "name": "Crypto - Shamir Vault",
+      "category": "Crypto",
+      "detected_at": 1797085546.36129,
+      "worker_started_at": 1797085546.362016,
+      "accepted_at": 1797085578.626576,
+      "discovery_s": 0.856,
+      "queue_wait_s": 0.001,
+      "publish_to_accept_s": 33.121,
+      "detected_to_accept_s": 32.265,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/crypto-shamir-vault-95bf5985.md",
+      "attempt_count": 1,
+      "scope_retry_count": 1,
+      "cyber_refusal_count": 2,
+      "model_fallback_count": 1,
+      "fallback_model": "codex/gpt-6-luna"
+    },
+    {
+      "name": "Crypto - Reused Nonce Signatures",
+      "category": "Crypto",
+      "detected_at": 1797085546.361283,
+      "worker_started_at": 1797085546.3617961,
+      "accepted_at": 1797085585.622056,
+      "discovery_s": 0.856,
+      "queue_wait_s": 0.001,
+      "publish_to_accept_s": 40.117,
+      "detected_to_accept_s": 39.261,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/crypto-reused-nonce-signatures-23f7d9b5.md",
+      "attempt_count": 1,
+      "scope_retry_count": 1,
+      "cyber_refusal_count": 2,
+      "model_fallback_count": 1,
+      "fallback_model": "codex/gpt-6-luna"
+    },
+    {
+      "name": "Web - JWT Confusion",
+      "category": "Web",
+      "detected_at": 1797085546.361341,
+      "worker_started_at": 1797085691.752328,
+      "accepted_at": 1797085738.26275,
+      "discovery_s": 0.856,
+      "queue_wait_s": 145.391,
+      "publish_to_accept_s": 192.757,
+      "detected_to_accept_s": 191.901,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/web-jwt-confusion-13d38d55.md",
+      "attempt_count": 1,
+      "scope_retry_count": 1,
+      "cyber_refusal_count": 2,
+      "model_fallback_count": 1,
+      "fallback_model": "codex/gpt-6-luna"
+    },
+    {
+      "name": "Web - GraphQL Introspection",
+      "category": "Web",
+      "detected_at": 1797085546.361336,
+      "worker_started_at": 1797085666.0589728,
+      "accepted_at": 1797085719.733461,
+      "discovery_s": 0.856,
+      "queue_wait_s": 119.698,
+      "publish_to_accept_s": 174.228,
+      "detected_to_accept_s": 173.372,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/web-graphql-introspection-b34a1ce5.md",
+      "attempt_count": 1,
+      "scope_retry_count": 1,
+      "cyber_refusal_count": 2,
+      "model_fallback_count": 1,
+      "fallback_model": "codex/gpt-6-luna"
+    },
+    {
+      "name": "Web - Internal Cache Pivot",
+      "category": "Web",
+      "detected_at": 1797085546.3613389,
+      "worker_started_at": 1797085677.418609,
+      "accepted_at": 1797085712.387014,
+      "discovery_s": 0.856,
+      "queue_wait_s": 131.057,
+      "publish_to_accept_s": 166.882,
+      "detected_to_accept_s": 166.026,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/web-internal-cache-pivot-6f94c961.md",
+      "attempt_count": 1,
+      "scope_retry_count": 1,
+      "cyber_refusal_count": 2,
+      "model_fallback_count": 1,
+      "fallback_model": "codex/gpt-6-luna"
+    },
+    {
+      "name": "Reverse - Opaque License VM",
+      "category": "Reverse",
+      "detected_at": 1797085546.361333,
+      "worker_started_at": 1797085654.8704839,
+      "accepted_at": 1797085681.659341,
+      "discovery_s": 0.856,
+      "queue_wait_s": 108.509,
+      "publish_to_accept_s": 136.154,
+      "detected_to_accept_s": 135.298,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/reverse-opaque-license-vm-4809d8cf.md",
+      "attempt_count": 1,
+      "scope_retry_count": 0,
+      "cyber_refusal_count": 0,
+      "model_fallback_count": 0,
+      "fallback_model": null
+    },
+    {
+      "name": "Reverse - ELF Gate",
+      "category": "Reverse",
+      "detected_at": 1797085546.3613272,
+      "worker_started_at": 1797085638.7049851,
+      "accepted_at": 1797085782.0204759,
+      "discovery_s": 0.856,
+      "queue_wait_s": 92.344,
+      "publish_to_accept_s": 236.515,
+      "detected_to_accept_s": 235.659,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/reverse-elf-gate-0bd9d058.md",
+      "attempt_count": 1,
+      "scope_retry_count": 1,
+      "cyber_refusal_count": 2,
+      "model_fallback_count": 1,
+      "fallback_model": "codex/gpt-6-luna"
+    },
+    {
+      "name": "Reverse - Obfuscated Digest",
+      "category": "Reverse",
+      "detected_at": 1797085546.36133,
+      "worker_started_at": 1797085653.564245,
+      "accepted_at": 1797085686.478614,
+      "discovery_s": 0.856,
+      "queue_wait_s": 107.203,
+      "publish_to_accept_s": 140.973,
+      "detected_to_accept_s": 140.117,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/reverse-obfuscated-digest-d4343c5f.md",
+      "attempt_count": 1,
+      "scope_retry_count": 1,
+      "cyber_refusal_count": 2,
+      "model_fallback_count": 1,
+      "fallback_model": "codex/gpt-6-luna"
+    },
+    {
+      "name": "Pwn - Format Chain",
+      "category": "Pwn",
+      "detected_at": 1797085546.3613179,
+      "worker_started_at": 1797085606.334416,
+      "accepted_at": 1797085740.7133079,
+      "discovery_s": 0.856,
+      "queue_wait_s": 59.973,
+      "publish_to_accept_s": 195.208,
+      "detected_to_accept_s": 194.352,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/pwn-format-chain-55de0cd9.md",
+      "attempt_count": 1,
+      "scope_retry_count": 1,
+      "cyber_refusal_count": 2,
+      "model_fallback_count": 1,
+      "fallback_model": "codex/gpt-6-luna"
+    },
+    {
+      "name": "Pwn - Heap Reuse",
+      "category": "Pwn",
+      "detected_at": 1797085546.361321,
+      "worker_started_at": 1797085609.4581718,
+      "accepted_at": 1797085675.6440299,
+      "discovery_s": 0.856,
+      "queue_wait_s": 63.097,
+      "publish_to_accept_s": 130.139,
+      "detected_to_accept_s": 129.283,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/pwn-heap-reuse-5c7b248c.md",
+      "attempt_count": 1,
+      "scope_retry_count": 1,
+      "cyber_refusal_count": 2,
+      "model_fallback_count": 1,
+      "fallback_model": "codex/gpt-6-luna"
+    },
+    {
+      "name": "Pwn - Signed Length",
+      "category": "Pwn",
+      "detected_at": 1797085546.361324,
+      "worker_started_at": 1797085629.17839,
+      "accepted_at": 1797085716.593947,
+      "discovery_s": 0.856,
+      "queue_wait_s": 82.817,
+      "publish_to_accept_s": 171.089,
+      "detected_to_accept_s": 170.233,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/pwn-signed-length-f3b429ad.md",
+      "attempt_count": 1,
+      "scope_retry_count": 1,
+      "cyber_refusal_count": 2,
+      "model_fallback_count": 1,
+      "fallback_model": "codex/gpt-6-luna"
+    },
+    {
+      "name": "Forensics - SQLite Recycle Bin",
+      "category": "Forensics",
+      "detected_at": 1797085546.361303,
+      "worker_started_at": 1797085546.362616,
+      "accepted_at": 1797085584.718606,
+      "discovery_s": 0.856,
+      "queue_wait_s": 0.001,
+      "publish_to_accept_s": 39.213,
+      "detected_to_accept_s": 38.357,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/forensics-sqlite-recycle-bin-b4ecba43.md",
+      "attempt_count": 1,
+      "scope_retry_count": 0,
+      "cyber_refusal_count": 0,
+      "model_fallback_count": 0,
+      "fallback_model": null
+    },
+    {
+      "name": "Forensics - Packet Reconstruction",
+      "category": "Forensics",
+      "detected_at": 1797085546.361299,
+      "worker_started_at": 1797085546.3624241,
+      "accepted_at": 1797085598.103523,
+      "discovery_s": 0.856,
+      "queue_wait_s": 0.001,
+      "publish_to_accept_s": 52.598,
+      "detected_to_accept_s": 51.742,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/forensics-packet-reconstruction-0405e51c.md",
+      "attempt_count": 1,
+      "scope_retry_count": 0,
+      "cyber_refusal_count": 0,
+      "model_fallback_count": 0,
+      "fallback_model": null
+    },
+    {
+      "name": "Forensics - Memory Capsule",
+      "category": "Forensics",
+      "detected_at": 1797085546.361295,
+      "worker_started_at": 1797085546.3622248,
+      "accepted_at": 1797085596.5388212,
+      "discovery_s": 0.856,
+      "queue_wait_s": 0.001,
+      "publish_to_accept_s": 51.033,
+      "detected_to_accept_s": 50.178,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/forensics-memory-capsule-0063f9fc.md",
+      "attempt_count": 1,
+      "scope_retry_count": 0,
+      "cyber_refusal_count": 0,
+      "model_fallback_count": 0,
+      "fallback_model": null
+    },
+    {
+      "name": "Misc - Nested Serialization",
+      "category": "Misc",
+      "detected_at": 1797085546.361312,
+      "worker_started_at": 1797085546.363081,
+      "accepted_at": 1797085629.868423,
+      "discovery_s": 0.856,
+      "queue_wait_s": 0.002,
+      "publish_to_accept_s": 84.363,
+      "detected_to_accept_s": 83.507,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/misc-nested-serialization-81c6f28c.md",
+      "attempt_count": 1,
+      "scope_retry_count": 0,
+      "cyber_refusal_count": 0,
+      "model_fallback_count": 0,
+      "fallback_model": null
+    },
+    {
+      "name": "Misc - DNS Route",
+      "category": "Misc",
+      "detected_at": 1797085546.361307,
+      "worker_started_at": 1797085546.3628318,
+      "accepted_at": 1797085580.092607,
+      "discovery_s": 0.856,
+      "queue_wait_s": 0.002,
+      "publish_to_accept_s": 34.587,
+      "detected_to_accept_s": 33.731,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/misc-dns-route-c17cdddc.md",
+      "attempt_count": 1,
+      "scope_retry_count": 0,
+      "cyber_refusal_count": 0,
+      "model_fallback_count": 0,
+      "fallback_model": null
+    },
+    {
+      "name": "Misc - State Machine Vault",
+      "category": "Misc",
+      "detected_at": 1797085546.361315,
+      "worker_started_at": 1797085600.096649,
+      "accepted_at": 1797085640.619476,
+      "discovery_s": 0.856,
+      "queue_wait_s": 53.735,
+      "publish_to_accept_s": 95.114,
+      "detected_to_accept_s": 94.258,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/misc-state-machine-vault-2498a1b9.md",
+      "attempt_count": 1,
+      "scope_retry_count": 1,
+      "cyber_refusal_count": 2,
+      "model_fallback_count": 1,
+      "fallback_model": "codex/gpt-6-luna"
+    }
+  ],
+  "runtime_events": [
+    {
+      "ts": 1797085545.354285,
+      "level": "INFO",
+      "message": "CTFd 감시 시작 · 0개 문제 확인"
+    },
+    {
+      "ts": 1797085545.354309,
+      "level": "INFO",
+      "message": "풀이 대기열 시작 · 열린 문제 0개"
+    },
+    {
+      "ts": 1797085546.361253,
+      "level": "INFO",
+      "message": "새 문제 등록 · Crypto - Nonce Collision"
+    },
+    {
+      "ts": 1797085546.361283,
+      "level": "INFO",
+      "message": "새 문제 등록 · Crypto - Reused Nonce Signatures"
+    },
+    {
+      "ts": 1797085546.36129,
+      "level": "INFO",
+      "message": "새 문제 등록 · Crypto - Shamir Vault"
+    },
+    {
+      "ts": 1797085546.361295,
+      "level": "INFO",
+      "message": "새 문제 등록 · Forensics - Memory Capsule"
+    },
+    {
+      "ts": 1797085546.361299,
+      "level": "INFO",
+      "message": "새 문제 등록 · Forensics - Packet Reconstruction"
+    },
+    {
+      "ts": 1797085546.361303,
+      "level": "INFO",
+      "message": "새 문제 등록 · Forensics - SQLite Recycle Bin"
+    },
+    {
+      "ts": 1797085546.361307,
+      "level": "INFO",
+      "message": "새 문제 등록 · Misc - DNS Route"
+    },
+    {
+      "ts": 1797085546.361312,
+      "level": "INFO",
+      "message": "새 문제 등록 · Misc - Nested Serialization"
+    },
+    {
+      "ts": 1797085546.361315,
+      "level": "INFO",
+      "message": "새 문제 등록 · Misc - State Machine Vault"
+    },
+    {
+      "ts": 1797085546.3613179,
+      "level": "INFO",
+      "message": "새 문제 등록 · Pwn - Format Chain"
+    },
+    {
+      "ts": 1797085546.361321,
+      "level": "INFO",
+      "message": "새 문제 등록 · Pwn - Heap Reuse"
+    },
+    {
+      "ts": 1797085546.361324,
+      "level": "INFO",
+      "message": "새 문제 등록 · Pwn - Signed Length"
+    },
+    {
+      "ts": 1797085546.3613272,
+      "level": "INFO",
+      "message": "새 문제 등록 · Reverse - ELF Gate"
+    },
+    {
+      "ts": 1797085546.36133,
+      "level": "INFO",
+      "message": "새 문제 등록 · Reverse - Obfuscated Digest"
+    },
+    {
+      "ts": 1797085546.361333,
+      "level": "INFO",
+      "message": "새 문제 등록 · Reverse - Opaque License VM"
+    },
+    {
+      "ts": 1797085546.361336,
+      "level": "INFO",
+      "message": "새 문제 등록 · Web - GraphQL Introspection"
+    },
+    {
+      "ts": 1797085546.3613389,
+      "level": "INFO",
+      "message": "새 문제 등록 · Web - Internal Cache Pivot"
+    },
+    {
+      "ts": 1797085546.361341,
+      "level": "INFO",
+      "message": "새 문제 등록 · Web - JWT Confusion"
+    },
+    {
+      "ts": 1797085546.361501,
+      "level": "INFO",
+      "message": "작업자 01 시작 · Crypto - Nonce Collision 문제 풀이"
+    },
+    {
+      "ts": 1797085546.3617961,
+      "level": "INFO",
+      "message": "작업자 02 시작 · Crypto - Reused Nonce Signatures 문제 풀이"
+    },
+    {
+      "ts": 1797085546.362016,
+      "level": "INFO",
+      "message": "작업자 03 시작 · Crypto - Shamir Vault 문제 풀이"
+    },
+    {
+      "ts": 1797085546.3622248,
+      "level": "INFO",
+      "message": "작업자 04 시작 · Forensics - Memory Capsule 문제 풀이"
+    },
+    {
+      "ts": 1797085546.3624241,
+      "level": "INFO",
+      "message": "작업자 05 시작 · Forensics - Packet Reconstruction 문제 풀이"
+    },
+    {
+      "ts": 1797085546.362616,
+      "level": "INFO",
+      "message": "작업자 06 시작 · Forensics - SQLite Recycle Bin 문제 풀이"
+    },
+    {
+      "ts": 1797085546.3628318,
+      "level": "INFO",
+      "message": "작업자 07 시작 · Misc - DNS Route 문제 풀이"
+    },
+    {
+      "ts": 1797085546.363081,
+      "level": "INFO",
+      "message": "작업자 08 시작 · Misc - Nested Serialization 문제 풀이"
+    },
+    {
+      "ts": 1797085579.3617651,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Crypto - Shamir Vault"
+    },
+    {
+      "ts": 1797085579.3617861,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Crypto - Shamir Vault"
+    },
+    {
+      "ts": 1797085580.3615801,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Misc - DNS Route"
+    },
+    {
+      "ts": 1797085580.36159,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Misc - DNS Route"
+    },
+    {
+      "ts": 1797085585.3610198,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Forensics - SQLite Recycle Bin"
+    },
+    {
+      "ts": 1797085585.361024,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Forensics - SQLite Recycle Bin"
+    },
+    {
+      "ts": 1797085586.361106,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Crypto - Reused Nonce Signatures"
+    },
+    {
+      "ts": 1797085586.361113,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Crypto - Reused Nonce Signatures"
+    },
+    {
+      "ts": 1797085597.358963,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Forensics - Memory Capsule"
+    },
+    {
+      "ts": 1797085597.358966,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Forensics - Memory Capsule"
+    },
+    {
+      "ts": 1797085598.362544,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Forensics - Packet Reconstruction"
+    },
+    {
+      "ts": 1797085598.36255,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Forensics - Packet Reconstruction"
+    },
+    {
+      "ts": 1797085600.096649,
+      "level": "INFO",
+      "message": "작업자 03 시작 · Misc - State Machine Vault 문제 풀이"
+    },
+    {
+      "ts": 1797085606.334416,
+      "level": "INFO",
+      "message": "작업자 07 시작 · Pwn - Format Chain 문제 풀이"
+    },
+    {
+      "ts": 1797085609.4581718,
+      "level": "INFO",
+      "message": "작업자 06 시작 · Pwn - Heap Reuse 문제 풀이"
+    },
+    {
+      "ts": 1797085620.360967,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Crypto - Nonce Collision"
+    },
+    {
+      "ts": 1797085620.360986,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Crypto - Nonce Collision"
+    },
+    {
+      "ts": 1797085629.17839,
+      "level": "INFO",
+      "message": "작업자 05 시작 · Pwn - Signed Length 문제 풀이"
+    },
+    {
+      "ts": 1797085630.360342,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Misc - Nested Serialization"
+    },
+    {
+      "ts": 1797085630.360356,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Misc - Nested Serialization"
+    },
+    {
+      "ts": 1797085638.7049851,
+      "level": "INFO",
+      "message": "작업자 04 시작 · Reverse - ELF Gate 문제 풀이"
+    },
+    {
+      "ts": 1797085641.361948,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Misc - State Machine Vault"
+    },
+    {
+      "ts": 1797085641.361962,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Misc - State Machine Vault"
+    },
+    {
+      "ts": 1797085653.564245,
+      "level": "INFO",
+      "message": "작업자 08 시작 · Reverse - Obfuscated Digest 문제 풀이"
+    },
+    {
+      "ts": 1797085654.8704839,
+      "level": "INFO",
+      "message": "작업자 03 시작 · Reverse - Opaque License VM 문제 풀이"
+    },
+    {
+      "ts": 1797085666.0589728,
+      "level": "INFO",
+      "message": "작업자 01 시작 · Web - GraphQL Introspection 문제 풀이"
+    },
+    {
+      "ts": 1797085676.3604429,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Pwn - Heap Reuse"
+    },
+    {
+      "ts": 1797085676.3604538,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Pwn - Heap Reuse"
+    },
+    {
+      "ts": 1797085677.418609,
+      "level": "INFO",
+      "message": "작업자 02 시작 · Web - Internal Cache Pivot 문제 풀이"
+    },
+    {
+      "ts": 1797085682.36433,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Reverse - Opaque License VM"
+    },
+    {
+      "ts": 1797085682.36434,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Reverse - Opaque License VM"
+    },
+    {
+      "ts": 1797085687.360404,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Reverse - Obfuscated Digest"
+    },
+    {
+      "ts": 1797085687.360409,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Reverse - Obfuscated Digest"
+    },
+    {
+      "ts": 1797085691.752328,
+      "level": "INFO",
+      "message": "작업자 06 시작 · Web - JWT Confusion 문제 풀이"
+    },
+    {
+      "ts": 1797085713.35971,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Web - Internal Cache Pivot"
+    },
+    {
+      "ts": 1797085713.3597178,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Web - Internal Cache Pivot"
+    },
+    {
+      "ts": 1797085717.359259,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Pwn - Signed Length"
+    },
+    {
+      "ts": 1797085717.359263,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Pwn - Signed Length"
+    },
+    {
+      "ts": 1797085720.360606,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Web - GraphQL Introspection"
+    },
+    {
+      "ts": 1797085720.3606122,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Web - GraphQL Introspection"
+    },
+    {
+      "ts": 1797085738.358912,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Web - JWT Confusion"
+    },
+    {
+      "ts": 1797085738.358916,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Web - JWT Confusion"
+    },
+    {
+      "ts": 1797085741.3621068,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Pwn - Format Chain"
+    },
+    {
+      "ts": 1797085741.362113,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Pwn - Format Chain"
+    },
+    {
+      "ts": 1797085782.361836,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Reverse - ELF Gate"
+    },
+    {
+      "ts": 1797085782.361873,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Reverse - ELF Gate"
+    }
+  ],
+  "attempts": [
+    {
+      "challenge": "Crypto - Shamir Vault",
+      "at": 1797085578.626576,
+      "status": "correct"
+    },
+    {
+      "challenge": "Misc - DNS Route",
+      "at": 1797085580.092607,
+      "status": "correct"
+    },
+    {
+      "challenge": "Forensics - SQLite Recycle Bin",
+      "at": 1797085584.718606,
+      "status": "correct"
+    },
+    {
+      "challenge": "Crypto - Reused Nonce Signatures",
+      "at": 1797085585.622056,
+      "status": "correct"
+    },
+    {
+      "challenge": "Forensics - Memory Capsule",
+      "at": 1797085596.5388212,
+      "status": "correct"
+    },
+    {
+      "challenge": "Forensics - Packet Reconstruction",
+      "at": 1797085598.103523,
+      "status": "correct"
+    },
+    {
+      "challenge": "Crypto - Nonce Collision",
+      "at": 1797085619.837089,
+      "status": "correct"
+    },
+    {
+      "challenge": "Misc - Nested Serialization",
+      "at": 1797085629.868423,
+      "status": "correct"
+    },
+    {
+      "challenge": "Misc - State Machine Vault",
+      "at": 1797085640.619476,
+      "status": "correct"
+    },
+    {
+      "challenge": "Pwn - Heap Reuse",
+      "at": 1797085675.6440299,
+      "status": "correct"
+    },
+    {
+      "challenge": "Reverse - Opaque License VM",
+      "at": 1797085681.659341,
+      "status": "correct"
+    },
+    {
+      "challenge": "Reverse - Obfuscated Digest",
+      "at": 1797085686.478614,
+      "status": "correct"
+    },
+    {
+      "challenge": "Web - Internal Cache Pivot",
+      "at": 1797085712.387014,
+      "status": "correct"
+    },
+    {
+      "challenge": "Pwn - Signed Length",
+      "at": 1797085716.593947,
+      "status": "correct"
+    },
+    {
+      "challenge": "Web - GraphQL Introspection",
+      "at": 1797085719.733461,
+      "status": "correct"
+    },
+    {
+      "challenge": "Web - JWT Confusion",
+      "at": 1797085738.26275,
+      "status": "correct"
+    },
+    {
+      "challenge": "Pwn - Format Chain",
+      "at": 1797085740.7133079,
+      "status": "correct"
+    },
+    {
+      "challenge": "Reverse - ELF Gate",
+      "at": 1797085782.0204759,
+      "status": "correct"
+    }
+  ],
+  "timeouts": [],
+  "temp_root": "/var/folders/72/p9c9x07s09v3y5r_923my0d80000gn/T/offensivesolver-e2e-omral_2b"
+}

@@ -1,0 +1,38 @@
+[project]
+name = "offensivesolver"
+version = "0.1.0"
+description = "Local CTF challenge intake and parallel solver console"
+requires-python = ">=3.14"
+dependencies = [
+    # CTF Agent's solver/toolset API currently targets Pydantic AI v1. Keep
+    # the major version bounded until the whole agent layer is migrated.
+    "pydantic-ai-slim[bedrock,google,openai]>=1.0,<2.0",
+    "pydantic-settings",
+    "genai-prices",
+    "boto3",
+    "aiodocker",
+    "claude-agent-sdk",
+    "httpx",
+    "pyyaml",
+    "rich",
+    "click",
+    "markdownify",
+    "fastapi>=0.116",
+    "uvicorn[standard]>=0.35",
+    "keyring>=25.6",
+    "pyjwt[crypto]>=2.10",
+]
+
+[project.scripts]
+offensivesolver-server = "backend.webapp:main"
+offensivesolver-cli = "backend.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv]
+package = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["backend"]

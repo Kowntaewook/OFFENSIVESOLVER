@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --background: #111113;
+  --foreground: #f4f1f2;
+  --card: #19191c;
+  --card-foreground: #f4f1f2;
+  --popover: #19191c;
+  --popover-foreground: #f4f1f2;
+  --primary: #df343b;
+  --primary-foreground: #fff9f9;
+  --secondary: #242326;
+  --secondary-foreground: #e9e5e6;
+  --muted: #232226;
+  --muted-foreground: #979297;
+  --accent: #332123;
+  --accent-foreground: #ffb6b7;
+  --destructive: #fa464a;
+  --border: #302e32;
+  --input: #2b292d;
+  --ring: #df343b;
+  --sidebar: #171619;
+  --sidebar-foreground: #ece8ea;
+  --sidebar-primary: #e6383e;
+  --sidebar-primary-foreground: #fff;
+  --sidebar-accent: #2c2022;
+  --sidebar-accent-foreground: #ffb6b7;
+  --sidebar-border: #2a282c;
+  --sidebar-ring: #df343b;
+  --radius: 0.65rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --font-sans: var(--font-geist-sans), Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  --font-mono: var(--font-geist-mono), "SFMono-Regular", Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+html { min-width: 360px; background: var(--background); }
+body { margin: 0; min-height: 100vh; background: var(--background); color: var(--foreground); font-family: var(--font-geist-sans), Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; font-feature-settings: "ss01" on; }
+button, input, textarea { font: inherit; }
+::selection { background: #a8272c; color: white; }
+
+.scrollbar-thin { scrollbar-width: thin; scrollbar-color: #464247 transparent; }
+.fao-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; color: #858187; }
+.focus-ring:focus-visible { outline: 2px solid #ed484e; outline-offset: 2px; }
+.field-input { width: 100%; min-height: 34px; border: 1px solid #39363b; border-radius: 6px; background: #141316; color: #ebe6ea; padding: 0 10px; font-size: 11px; outline: none; transition: border-color .15s, box-shadow .15s; }
+.field-input::placeholder { color: #8d8990; }
+.field-input:focus { border-color: #9c4248; box-shadow: 0 0 0 2px rgba(223,52,59,.13); }
+.field-input:disabled { cursor: not-allowed; opacity: .55; }

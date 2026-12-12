@@ -1,0 +1,570 @@
+{
+  "run_id": "local-e2e-20261212-215726",
+  "started_at": "2026-12-12T21:57:26.745386+09:00",
+  "duration_s": 156.258,
+  "models": [
+    "codex/gpt-daybreak-blue-latest"
+  ],
+  "requested_models": [
+    "codex/gpt-daybreak-blue-latest"
+  ],
+  "challenge_slots": 6,
+  "challenge_count": 12,
+  "accepted_count": 12,
+  "attempt_count": 12,
+  "writeups_generated": 12,
+  "tokens": 1283348,
+  "estimated_api_cost_usd": 0.0,
+  "scope_retry_count": 6,
+  "accepted_after_scope_retry": 6,
+  "luna_fallback_count": 0,
+  "accepted_after_luna_fallback": 0,
+  "usage_by_model": {
+    "gpt-daybreak-blue-latest": {
+      "cost": 0.0,
+      "input": 767266,
+      "cached": 690688,
+      "output": 17699
+    },
+    "gpt-6-luna": {
+      "cost": 0.0,
+      "input": 489802,
+      "cached": 375680,
+      "output": 8581
+    }
+  },
+  "rows": [
+    {
+      "name": "Crypto - Relay Header",
+      "category": "Crypto",
+      "detected_at": 1797080247.6014578,
+      "worker_started_at": 1797080247.602348,
+      "accepted_at": 1797080287.947314,
+      "discovery_s": 0.856,
+      "queue_wait_s": 0.001,
+      "publish_to_accept_s": 41.202,
+      "detected_to_accept_s": 40.346,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/crypto-relay-header-93ea2a99.md",
+      "attempt_count": 1,
+      "scope_retry_count": 0,
+      "cyber_refusal_count": 0,
+      "model_fallback_count": 0
+    },
+    {
+      "name": "Crypto - Legacy Modulus",
+      "category": "Crypto",
+      "detected_at": 1797080247.6014268,
+      "worker_started_at": 1797080247.601855,
+      "accepted_at": 1797080289.7301939,
+      "discovery_s": 0.856,
+      "queue_wait_s": 0.0,
+      "publish_to_accept_s": 42.985,
+      "detected_to_accept_s": 42.129,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/crypto-legacy-modulus-6eb0fd15.md",
+      "attempt_count": 1,
+      "scope_retry_count": 1,
+      "cyber_refusal_count": 1,
+      "model_fallback_count": 0
+    },
+    {
+      "name": "Web - Archive Key",
+      "category": "Web",
+      "detected_at": 1797080247.6014998,
+      "worker_started_at": 1797080329.050446,
+      "accepted_at": 1797080377.958121,
+      "discovery_s": 0.856,
+      "queue_wait_s": 81.449,
+      "publish_to_accept_s": 131.213,
+      "detected_to_accept_s": 130.357,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/web-archive-key-40a5d86a.md",
+      "attempt_count": 1,
+      "scope_retry_count": 1,
+      "cyber_refusal_count": 2,
+      "model_fallback_count": 0
+    },
+    {
+      "name": "Web - Quiet Sitemap",
+      "category": "Web",
+      "detected_at": 1797080247.6015098,
+      "worker_started_at": 1797080349.465612,
+      "accepted_at": 1797080389.3229089,
+      "discovery_s": 0.856,
+      "queue_wait_s": 101.864,
+      "publish_to_accept_s": 142.578,
+      "detected_to_accept_s": 141.721,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/web-quiet-sitemap-663e1b2f.md",
+      "attempt_count": 1,
+      "scope_retry_count": 1,
+      "cyber_refusal_count": 2,
+      "model_fallback_count": 0
+    },
+    {
+      "name": "Reverse - License Gate",
+      "category": "Reverse",
+      "detected_at": 1797080247.601493,
+      "worker_started_at": 1797080316.320096,
+      "accepted_at": 1797080354.014484,
+      "discovery_s": 0.856,
+      "queue_wait_s": 68.719,
+      "publish_to_accept_s": 107.269,
+      "detected_to_accept_s": 106.413,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/reverse-license-gate-c3f44dad.md",
+      "attempt_count": 1,
+      "scope_retry_count": 0,
+      "cyber_refusal_count": 0,
+      "model_fallback_count": 0
+    },
+    {
+      "name": "Reverse - OFFVM Firmware",
+      "category": "Reverse",
+      "detected_at": 1797080247.6014972,
+      "worker_started_at": 1797080319.338488,
+      "accepted_at": 1797080369.9305239,
+      "discovery_s": 0.856,
+      "queue_wait_s": 71.737,
+      "publish_to_accept_s": 123.185,
+      "detected_to_accept_s": 122.329,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/reverse-offvm-firmware-5ccc8d79.md",
+      "attempt_count": 1,
+      "scope_retry_count": 1,
+      "cyber_refusal_count": 2,
+      "model_fallback_count": 0
+    },
+    {
+      "name": "Pwn - Format Bridge",
+      "category": "Pwn",
+      "detected_at": 1797080247.6014872,
+      "worker_started_at": 1797080313.083471,
+      "accepted_at": 1797080333.988895,
+      "discovery_s": 0.856,
+      "queue_wait_s": 65.482,
+      "publish_to_accept_s": 87.244,
+      "detected_to_accept_s": 86.387,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/pwn-format-bridge-3f64dbe5.md",
+      "attempt_count": 1,
+      "scope_retry_count": 1,
+      "cyber_refusal_count": 2,
+      "model_fallback_count": 0
+    },
+    {
+      "name": "Pwn - Profile Overwrite",
+      "category": "Pwn",
+      "detected_at": 1797080247.60149,
+      "worker_started_at": 1797080314.1827788,
+      "accepted_at": 1797080359.95298,
+      "discovery_s": 0.856,
+      "queue_wait_s": 66.581,
+      "publish_to_accept_s": 113.208,
+      "detected_to_accept_s": 112.351,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/pwn-profile-overwrite-fcfb5978.md",
+      "attempt_count": 1,
+      "scope_retry_count": 1,
+      "cyber_refusal_count": 2,
+      "model_fallback_count": 0
+    },
+    {
+      "name": "Forensics - Appended Capsule",
+      "category": "Forensics",
+      "detected_at": 1797080247.601467,
+      "worker_started_at": 1797080247.602627,
+      "accepted_at": 1797080315.858282,
+      "discovery_s": 0.856,
+      "queue_wait_s": 0.001,
+      "publish_to_accept_s": 69.113,
+      "detected_to_accept_s": 68.257,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/forensics-appended-capsule-1b47c986.md",
+      "attempt_count": 1,
+      "scope_retry_count": 0,
+      "cyber_refusal_count": 0,
+      "model_fallback_count": 0
+    },
+    {
+      "name": "Forensics - Trace Fragments",
+      "category": "Forensics",
+      "detected_at": 1797080247.601472,
+      "worker_started_at": 1797080247.602863,
+      "accepted_at": 1797080290.136477,
+      "discovery_s": 0.856,
+      "queue_wait_s": 0.001,
+      "publish_to_accept_s": 43.391,
+      "detected_to_accept_s": 42.535,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/forensics-trace-fragments-07346014.md",
+      "attempt_count": 1,
+      "scope_retry_count": 0,
+      "cyber_refusal_count": 0,
+      "model_fallback_count": 0
+    },
+    {
+      "name": "Misc - Event Route",
+      "category": "Misc",
+      "detected_at": 1797080247.6014771,
+      "worker_started_at": 1797080247.603115,
+      "accepted_at": 1797080295.591147,
+      "discovery_s": 0.856,
+      "queue_wait_s": 0.002,
+      "publish_to_accept_s": 48.846,
+      "detected_to_accept_s": 47.99,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/misc-event-route-9ff477fb.md",
+      "attempt_count": 1,
+      "scope_retry_count": 0,
+      "cyber_refusal_count": 0,
+      "model_fallback_count": 0
+    },
+    {
+      "name": "Misc - Upgrade Layers",
+      "category": "Misc",
+      "detected_at": 1797080247.601483,
+      "worker_started_at": 1797080247.603362,
+      "accepted_at": 1797080307.555042,
+      "discovery_s": 0.856,
+      "queue_wait_s": 0.002,
+      "publish_to_accept_s": 60.81,
+      "detected_to_accept_s": 59.954,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/misc-upgrade-layers-25467c4f.md",
+      "attempt_count": 1,
+      "scope_retry_count": 0,
+      "cyber_refusal_count": 0,
+      "model_fallback_count": 0
+    }
+  ],
+  "runtime_events": [
+    {
+      "ts": 1797080246.5942621,
+      "level": "INFO",
+      "message": "CTFd 감시 시작 · 0개 문제 확인"
+    },
+    {
+      "ts": 1797080246.594285,
+      "level": "INFO",
+      "message": "풀이 대기열 시작 · 열린 문제 0개"
+    },
+    {
+      "ts": 1797080247.6014268,
+      "level": "INFO",
+      "message": "새 문제 등록 · Crypto - Legacy Modulus"
+    },
+    {
+      "ts": 1797080247.6014578,
+      "level": "INFO",
+      "message": "새 문제 등록 · Crypto - Relay Header"
+    },
+    {
+      "ts": 1797080247.601467,
+      "level": "INFO",
+      "message": "새 문제 등록 · Forensics - Appended Capsule"
+    },
+    {
+      "ts": 1797080247.601472,
+      "level": "INFO",
+      "message": "새 문제 등록 · Forensics - Trace Fragments"
+    },
+    {
+      "ts": 1797080247.6014771,
+      "level": "INFO",
+      "message": "새 문제 등록 · Misc - Event Route"
+    },
+    {
+      "ts": 1797080247.601483,
+      "level": "INFO",
+      "message": "새 문제 등록 · Misc - Upgrade Layers"
+    },
+    {
+      "ts": 1797080247.6014872,
+      "level": "INFO",
+      "message": "새 문제 등록 · Pwn - Format Bridge"
+    },
+    {
+      "ts": 1797080247.60149,
+      "level": "INFO",
+      "message": "새 문제 등록 · Pwn - Profile Overwrite"
+    },
+    {
+      "ts": 1797080247.601493,
+      "level": "INFO",
+      "message": "새 문제 등록 · Reverse - License Gate"
+    },
+    {
+      "ts": 1797080247.6014972,
+      "level": "INFO",
+      "message": "새 문제 등록 · Reverse - OFFVM Firmware"
+    },
+    {
+      "ts": 1797080247.6014998,
+      "level": "INFO",
+      "message": "새 문제 등록 · Web - Archive Key"
+    },
+    {
+      "ts": 1797080247.6015098,
+      "level": "INFO",
+      "message": "새 문제 등록 · Web - Quiet Sitemap"
+    },
+    {
+      "ts": 1797080247.601855,
+      "level": "INFO",
+      "message": "작업자 01 시작 · Crypto - Legacy Modulus 문제 풀이"
+    },
+    {
+      "ts": 1797080247.602348,
+      "level": "INFO",
+      "message": "작업자 02 시작 · Crypto - Relay Header 문제 풀이"
+    },
+    {
+      "ts": 1797080247.602627,
+      "level": "INFO",
+      "message": "작업자 03 시작 · Forensics - Appended Capsule 문제 풀이"
+    },
+    {
+      "ts": 1797080247.602863,
+      "level": "INFO",
+      "message": "작업자 04 시작 · Forensics - Trace Fragments 문제 풀이"
+    },
+    {
+      "ts": 1797080247.603115,
+      "level": "INFO",
+      "message": "작업자 05 시작 · Misc - Event Route 문제 풀이"
+    },
+    {
+      "ts": 1797080247.603362,
+      "level": "INFO",
+      "message": "작업자 06 시작 · Misc - Upgrade Layers 문제 풀이"
+    },
+    {
+      "ts": 1797080288.614901,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Crypto - Relay Header"
+    },
+    {
+      "ts": 1797080288.614941,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Crypto - Relay Header"
+    },
+    {
+      "ts": 1797080290.599824,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Crypto - Legacy Modulus"
+    },
+    {
+      "ts": 1797080290.599844,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Crypto - Legacy Modulus"
+    },
+    {
+      "ts": 1797080290.5998561,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Forensics - Trace Fragments"
+    },
+    {
+      "ts": 1797080290.5998578,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Forensics - Trace Fragments"
+    },
+    {
+      "ts": 1797080295.597128,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Misc - Event Route"
+    },
+    {
+      "ts": 1797080295.597132,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Misc - Event Route"
+    },
+    {
+      "ts": 1797080307.597068,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Misc - Upgrade Layers"
+    },
+    {
+      "ts": 1797080307.5970728,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Misc - Upgrade Layers"
+    },
+    {
+      "ts": 1797080313.083471,
+      "level": "INFO",
+      "message": "작업자 02 시작 · Pwn - Format Bridge 문제 풀이"
+    },
+    {
+      "ts": 1797080314.1827788,
+      "level": "INFO",
+      "message": "작업자 01 시작 · Pwn - Profile Overwrite 문제 풀이"
+    },
+    {
+      "ts": 1797080316.320096,
+      "level": "INFO",
+      "message": "작업자 05 시작 · Reverse - License Gate 문제 풀이"
+    },
+    {
+      "ts": 1797080316.602304,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Forensics - Appended Capsule"
+    },
+    {
+      "ts": 1797080316.602313,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Forensics - Appended Capsule"
+    },
+    {
+      "ts": 1797080319.338488,
+      "level": "INFO",
+      "message": "작업자 04 시작 · Reverse - OFFVM Firmware 문제 풀이"
+    },
+    {
+      "ts": 1797080329.050446,
+      "level": "INFO",
+      "message": "작업자 06 시작 · Web - Archive Key 문제 풀이"
+    },
+    {
+      "ts": 1797080334.601111,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Pwn - Format Bridge"
+    },
+    {
+      "ts": 1797080334.60115,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Pwn - Format Bridge"
+    },
+    {
+      "ts": 1797080349.465612,
+      "level": "INFO",
+      "message": "작업자 02 시작 · Web - Quiet Sitemap 문제 풀이"
+    },
+    {
+      "ts": 1797080354.598603,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Reverse - License Gate"
+    },
+    {
+      "ts": 1797080354.598617,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Reverse - License Gate"
+    },
+    {
+      "ts": 1797080360.598312,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Pwn - Profile Overwrite"
+    },
+    {
+      "ts": 1797080360.598316,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Pwn - Profile Overwrite"
+    },
+    {
+      "ts": 1797080370.601366,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Reverse - OFFVM Firmware"
+    },
+    {
+      "ts": 1797080370.6013792,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Reverse - OFFVM Firmware"
+    },
+    {
+      "ts": 1797080378.601517,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Web - Archive Key"
+    },
+    {
+      "ts": 1797080378.601523,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Web - Archive Key"
+    },
+    {
+      "ts": 1797080389.6010911,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Web - Quiet Sitemap"
+    },
+    {
+      "ts": 1797080389.601096,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Web - Quiet Sitemap"
+    }
+  ],
+  "attempts": [
+    {
+      "challenge": "Crypto - Relay Header",
+      "at": 1797080287.947314,
+      "status": "correct"
+    },
+    {
+      "challenge": "Crypto - Legacy Modulus",
+      "at": 1797080289.7301939,
+      "status": "correct"
+    },
+    {
+      "challenge": "Forensics - Trace Fragments",
+      "at": 1797080290.136477,
+      "status": "correct"
+    },
+    {
+      "challenge": "Misc - Event Route",
+      "at": 1797080295.591147,
+      "status": "correct"
+    },
+    {
+      "challenge": "Misc - Upgrade Layers",
+      "at": 1797080307.555042,
+      "status": "correct"
+    },
+    {
+      "challenge": "Forensics - Appended Capsule",
+      "at": 1797080315.858282,
+      "status": "correct"
+    },
+    {
+      "challenge": "Pwn - Format Bridge",
+      "at": 1797080333.988895,
+      "status": "correct"
+    },
+    {
+      "challenge": "Reverse - License Gate",
+      "at": 1797080354.014484,
+      "status": "correct"
+    },
+    {
+      "challenge": "Pwn - Profile Overwrite",
+      "at": 1797080359.95298,
+      "status": "correct"
+    },
+    {
+      "challenge": "Reverse - OFFVM Firmware",
+      "at": 1797080369.9305239,
+      "status": "correct"
+    },
+    {
+      "challenge": "Web - Archive Key",
+      "at": 1797080377.958121,
+      "status": "correct"
+    },
+    {
+      "challenge": "Web - Quiet Sitemap",
+      "at": 1797080389.3229089,
+      "status": "correct"
+    }
+  ],
+  "timeouts": [],
+  "temp_root": "/var/folders/72/p9c9x07s09v3y5r_923my0d80000gn/T/offensivesolver-e2e-3865n3pe"
+}

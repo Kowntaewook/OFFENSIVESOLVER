@@ -1,0 +1,44 @@
+"""Pydantic Settings — credentials from .env file + environment variables."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from pydantic_settings import BaseSettings
+from pydantic import Field
+
+
+class Settings(BaseSettings):
+    # CTFd
+    ctfd_url: str = "http://localhost:8000"
+    ctfd_user: str = ""
+    ctfd_pass: str = ""
+    ctfd_token: str = ""
+
+    # API Keys
+    anthropic_api_key: str = ""
+    openai_api_key: str = ""
+    openai_base_url: str = "https://api.openai.com/v1"
+    ollama_base_url: str = "http://127.0.0.1:11434/v1"
+    ollama_api_key: str = "ollama"
+    gemini_api_key: str = ""
+
+    # Provider-specific (optional, for Bedrock/Azure/Zen fallback)
+    aws_region: str = "us-east-1"
+    aws_bearer_token: str = ""
+    azure_openai_endpoint: str = ""
+    azure_openai_api_key: str = ""
+    opencode_zen_api_key: str = ""
+
+    # Infra
+    sandbox_image: str = "fuckingoffensive-sandbox"
+    max_concurrent_challenges: int = 12
+    max_attempts_per_challenge: int = 3
+    container_memory_limit: str = "4g"
+    poll_interval_s: float = 1.5
+
+    # Local-only auth helper. Excluded from model serialization and never persisted.
+    chatgpt_plan_auth: Any = Field(default=None, exclude=True, repr=False)
+    cyber_access_program: str = "daybreakBlue"
+
+    model_config = {"env_file": ".env", "env_file_encoding": "utf-8", "extra": "ignore"}
