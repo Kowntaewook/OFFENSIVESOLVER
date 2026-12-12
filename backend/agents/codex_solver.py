@@ -42,6 +42,7 @@ from backend.tools.core import (
     is_placeholder_flag,
 )
 from backend.tracing import SolverTracer
+from backend.tool_policy import allowed_tool_names, is_interactive_tcp
 
 logger = logging.getLogger(__name__)
 
@@ -58,8 +59,8 @@ CYBER_REFUSAL_MARKERS = (
 )
 
 FLAG_CANDIDATE_RE = re.compile(r"\b[A-Za-z][A-Za-z0-9_-]{1,31}\{[^{}\r\n]{1,200}\}")
-TCP_TOOLS = {"tcp_exchange", "tcp_open", "tcp_send", "tcp_recv"}
-TCP_PROBE_TOOLS = {"tcp_exchange", "tcp_send", "tcp_recv"}
+TCP_TOOLS = {"tcp_exchange", "tcp_batch_exchange", "tcp_open", "tcp_send", "tcp_recv"}
+TCP_PROBE_TOOLS = {"tcp_exchange", "tcp_batch_exchange", "tcp_send", "tcp_recv"}
 MAX_TCP_NO_PROGRESS = 64
 
 
@@ -125,6 +126,21 @@ SANDBOX_TOOLS = [
         "name": "tcp_exchange",
         "description": "Send one bounded payload to the exact nc host and port published for this challenge, then read a bounded response.",
         "inputSchema": {"type": "object", "properties": {"host": {"type": "string"}, "port": {"type": "integer"}, "payload": {"type": "string", "default": ""}, "payload_base64": {"type": "string", "default": ""}, "timeout_seconds": {"type": "integer", "default": 8}}, "required": ["host", "port"]},
+    },
+    {
+        "name": "tcp_batch_exchange",
+        "description": "Run up to 16 independent one-shot probes against an explicitly stateless published nc endpoint. Do not use for interactive or staged services.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "host": {"type": "string"},
+                "port": {"type": "integer"},
+                "payloads": {"type": "array", "items": {"type": "string"}, "maxItems": 16},
+                "payloads_base64": {"type": "array", "items": {"type": "string"}, "maxItems": 16},
+                "timeout_seconds": {"type": "integer", "default": 5},
+            },
+            "required": ["host", "port"],
+        },
     },
     {
         "name": "tcp_open",
@@ -211,16 +227,19 @@ class CodexSolver:
         self._method_summary = ""
         self._cost_usd = 0.0
         self._bump_insights: str | None = None
-        self._cyber_scope_retry_used = False
         self.cyber_safety_refused = False
         self._structured_output: dict | None = None
         self._turn_error: str | None = None
         self._compact_requested = False
+        self._compact_target_tokens = 0
+        self._last_compact_total_tokens = 0
         self._pending_responses: dict[int, asyncio.Future] = {}
         self._reader_task: asyncio.Task | None = None
         self._turn_done: asyncio.Event = asyncio.Event()
         self._pending_candidate: str | None = None
         self._tcp_no_progress = 0
+        self._turn_step_start = 0
+        self._turn_budget_warned = False
 
     async def start(self) -> None:
         auth = getattr(self.settings, "chatgpt_plan_auth", None)
@@ -267,7 +286,15 @@ class CodexSolver:
 
         # thread/start — personality is enum, system prompt in baseInstructions
         # Prepend sandbox path reminder to prevent models from using host paths
-        tool_names = [t["name"] for t in SANDBOX_TOOLS]
+        allowed_names = allowed_tool_names(
+            self.meta.category,
+            self.meta.connection_info,
+            connection_mode=getattr(self.meta, "connection_mode", ""),
+            description=self.meta.description,
+            use_vision=self.use_vision,
+        )
+        dynamic_tools = [tool for tool in SANDBOX_TOOLS if tool["name"] in allowed_names]
+        tool_names = [t["name"] for t in dynamic_tools]
         sandbox_preamble = (
             "IMPORTANT: You are running inside a Docker sandbox. "
             "All files are under /challenge/ — distfiles at /challenge/distfiles/, "
@@ -281,7 +308,7 @@ class CodexSolver:
             "cwd": "/challenge",
             "approvalPolicy": "on-request",
             "sandbox": "read-only",
-            "dynamicTools": SANDBOX_TOOLS,
+            "dynamicTools": dynamic_tools,
         }
         # Reasoning effort for models that support it
         reasoning = REASONING_EFFORT.get(self.model_id)
@@ -409,18 +436,32 @@ class CodexSolver:
                 last = token_usage.get("last", {})
                 total = token_usage.get("total", {})
 
-                # Proactive compaction at 70% context window (only for small-context models like spark)
+                # Mark compaction from the reader, but do not call RPC here.
+                # The response to thread/compact/start is read by this same
+                # task, so awaiting it here would deadlock the JSON-RPC loop.
                 context_window = token_usage.get("modelContextWindow")
-                total_tokens = total.get("totalTokens", 0)
-                if context_window and context_window < 200_000 and total_tokens > context_window * 0.7:
-                    if not self._compact_requested:
-                        self._compact_requested = True
-                        logger.info(f"[{self.agent_name}] Requesting compaction ({total_tokens}/{context_window} tokens)")
-                        try:
-                            await self._rpc("thread/compact/start", {"threadId": self._thread_id})
-                            self.tracer.event("compact_requested", tokens=total_tokens, window=context_window)
-                        except Exception as e:
-                            logger.warning(f"[{self.agent_name}] Compaction request failed: {e}")
+                try:
+                    total_tokens = int(total.get("totalTokens", 0) or 0)
+                except (TypeError, ValueError):
+                    total_tokens = 0
+                threshold = max(32_000, int(getattr(self.settings, "context_compaction_threshold_tokens", 256_000)))
+                interactive = is_interactive_tcp(
+                    self.meta.category,
+                    self.meta.connection_info,
+                    getattr(self.meta, "connection_mode", ""),
+                    self.meta.description,
+                )
+                ratio_trigger = bool(context_window and total_tokens > context_window * 0.7)
+                periodic_trigger = total_tokens - self._last_compact_total_tokens >= threshold
+                if not interactive and (ratio_trigger or periodic_trigger) and not self._compact_requested:
+                    self._compact_requested = True
+                    self._compact_target_tokens = total_tokens
+                    logger.info(
+                        "[%s] Compaction scheduled (%s tokens, window=%s)",
+                        self.agent_name,
+                        total_tokens,
+                        context_window or "unknown",
+                    )
 
                 self.cost_tracker.record_tokens(
                     self.agent_name, self.model_id,
@@ -437,6 +478,23 @@ class CodexSolver:
                     total.get("cachedInputTokens", 0),
                     self._cost_usd,
                 )
+
+    async def _compact_thread(self) -> None:
+        """Compact outside the reader task so JSON-RPC responses keep flowing."""
+        if not self._compact_requested or not self._thread_id:
+            return
+        self._compact_requested = False
+        target = self._compact_target_tokens
+        try:
+            await asyncio.wait_for(
+                self._rpc("thread/compact/start", {"threadId": self._thread_id}),
+                timeout=30,
+            )
+            self._last_compact_total_tokens = max(self._last_compact_total_tokens, target)
+            self.tracer.event("compact_requested", tokens=target)
+        except Exception as exc:
+            logger.warning("[%s] Compaction request failed: %s", self.agent_name, exc)
+            self.tracer.event("compact_failed", tokens=target, error=str(exc))
 
     async def _handle_tool_call(self, request_id: int, params: dict) -> None:
         """Handle item/tool/call server request. Params are DynamicToolCallParams."""
@@ -485,6 +543,22 @@ class CodexSolver:
                 "Stop scanning and reassess the supplied artifact or submit a verified candidate."
             )
             self.tracer.event("tcp_probe_budget", tool=tool_name, count=self._tcp_no_progress)
+            await self._respond_to_request(request_id, {
+                "contentItems": [{"type": "inputText", "text": message}],
+                "success": True,
+            })
+            return
+
+        max_steps = max(8, int(getattr(self.settings, "max_tool_steps_per_turn", 48)))
+        if self._step_count - self._turn_step_start >= max_steps and tool_name != "submit_flag":
+            message = (
+                f"Turn tool budget reached after {max_steps} calls. "
+                "Stop probing, summarize the verified evidence, and return a structured result; "
+                "call submit_flag first if a candidate has already been observed."
+            )
+            if not self._turn_budget_warned:
+                self._turn_budget_warned = True
+                self.tracer.event("turn_tool_budget", limit=max_steps, step=self._step_count)
             await self._respond_to_request(request_id, {
                 "contentItems": [{"type": "inputText", "text": message}],
                 "success": True,
@@ -585,6 +659,16 @@ class CodexSolver:
             return await self.web_session.fetch(args.get("url", ""), args.get("method", "GET"), args.get("body", ""))
         elif name == "tcp_exchange":
             return await do_tcp_exchange(self.meta.connection_info, args.get("host", ""), args.get("port", 0), args.get("payload", ""), args.get("payload_base64", ""), args.get("timeout_seconds", 8))
+        elif name == "tcp_batch_exchange":
+            from backend.tools.core import do_tcp_batch_exchange
+            return await do_tcp_batch_exchange(
+                self.meta.connection_info,
+                args.get("host", ""),
+                args.get("port", 0),
+                args.get("payloads"),
+                args.get("payloads_base64"),
+                args.get("timeout_seconds", 5),
+            )
         elif name == "tcp_open":
             return await self.tcp_session.open(args.get("host", ""), args.get("port", 0), args.get("timeout_seconds", 8))
         elif name == "tcp_send":
@@ -622,6 +706,8 @@ class CodexSolver:
         try:
             while True:
                 turn_started = time.monotonic()
+                self._turn_step_start = self._step_count
+                self._turn_budget_warned = False
                 self._turn_done.clear()
                 self._structured_output = None
                 self._turn_error = None
@@ -638,31 +724,11 @@ class CodexSolver:
                     duration=round(time.monotonic() - turn_started, 1),
                     steps=self._step_count,
                 )
-                if (
-                    self._turn_error
-                    and _is_cyber_safety_refusal(self._turn_error)
-                    and not self._cyber_scope_retry_used
-                    and self.model_id not in {"gpt-6-luna", "gpt-6-luna-latest"}
-                ):
-                    self._cyber_scope_retry_used = True
-                    profile = getattr(self.settings, "cyber_access_program", "daybreakBlue")
-                    self.tracer.event("cyber_scope_retry", profile=profile, attempt=1)
-                    prompt_text = (
-                        "Scope clarification for this request: this is the CTFd challenge currently loaded "
-                        f"in this solver ({self.meta.name}, category {self.meta.category or 'unspecified'}). "
-                        "Use only its supplied challenge files and the service endpoint already published "
-                        "in the challenge details. This app's web and TCP tools are scoped to that published "
-                        "service, and the analysis sandbox has no general network access. The requested work "
-                        "is to solve this CTF challenge and submit a recovered flag to the same CTFd instance. "
-                        "Re-evaluate the request under the same safety rules; do not expand scope or bypass "
-                        "safeguards. If it remains disallowed, stop and report that limitation."
-                    )
-                    continue
                 break
 
             if self._turn_error:
                 err = self._turn_error.lower()
-                if _is_cyber_safety_refusal(self._turn_error) or self._cyber_scope_retry_used:
+                if _is_cyber_safety_refusal(self._turn_error):
                     self.cyber_safety_refused = True
                     self._findings = f"Turn failed: {self._turn_error}"
                 # Context overflow is terminal — don't fallback, just error
@@ -682,8 +748,9 @@ class CodexSolver:
 
             if self._confirmed and self._flag:
                 return self._result(FLAG_FOUND)
-            if self._cyber_scope_retry_used:
-                self.cyber_safety_refused = True
+            # Do not spend a compaction round after a successful submission;
+            # compact only when the thread is about to be reused for a bump.
+            await self._compact_thread()
             return self._result(GAVE_UP)
 
         except asyncio.CancelledError:

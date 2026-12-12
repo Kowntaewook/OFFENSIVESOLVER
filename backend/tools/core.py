@@ -242,6 +242,76 @@ async def do_tcp_exchange(connection_info: str, host: str, port: int, payload: s
         return f"TCP exchange failed: {exc}"
 
 
+async def do_tcp_batch_exchange(
+    connection_info: str,
+    host: str,
+    port: int,
+    payloads: list[str] | None = None,
+    payloads_base64: list[str] | None = None,
+    timeout_seconds: int = 5,
+) -> str:
+    """Run a bounded batch of independent, stateless TCP probes.
+
+    This intentionally creates one connection per payload. It is not exposed
+    for Pwn/interactive challenges; those use the persistent session tools.
+    The batch reduces model round-trips while keeping endpoint, payload, and
+    concurrency limits explicit.
+    """
+    target = _challenge_tcp_endpoint(connection_info)
+    if not target or (host.strip("[]").lower(), int(port)) != target:
+        return "Connection blocked: host and port must exactly match the challenge's published nc endpoint."
+    if not 1 <= int(timeout_seconds) <= 10:
+        return "Batch blocked: timeout must be between 1 and 10 seconds."
+
+    text_payloads = list(payloads or [])
+    encoded_payloads = list(payloads_base64 or [])
+    if text_payloads and encoded_payloads:
+        return "Batch blocked: provide payloads or payloads_base64, not both."
+    items = text_payloads or encoded_payloads
+    if not items:
+        return "Batch blocked: at least one payload is required."
+    if len(items) > 16:
+        return "Batch blocked: at most 16 payloads are allowed per call."
+
+    # Validate size before opening any sockets. The single-exchange primitive
+    # applies the same 64 KiB cap, but rejecting up front avoids partial work.
+    if encoded_payloads:
+        try:
+            decoded = [base64.b64decode(item, validate=True) for item in encoded_payloads]
+        except Exception:
+            return "Batch blocked: payloads_base64 contains invalid base64."
+        if any(len(data) > 16 * 1024 for data in decoded):
+            return "Batch blocked: each payload is limited to 16 KiB."
+    elif any(len(item.encode()) > 16 * 1024 for item in text_payloads):
+        return "Batch blocked: each payload is limited to 16 KiB."
+
+    semaphore = asyncio.Semaphore(4)
+
+    async def run_one(index: int, item: str) -> tuple[int, str]:
+        async with semaphore:
+            if encoded_payloads:
+                result = await do_tcp_exchange(
+                    connection_info,
+                    host,
+                    port,
+                    payload_base64=item,
+                    timeout_seconds=timeout_seconds,
+                )
+            else:
+                result = await do_tcp_exchange(
+                    connection_info,
+                    host,
+                    port,
+                    payload=item,
+                    timeout_seconds=timeout_seconds,
+                )
+            return index, result
+
+    results = await asyncio.gather(*(run_one(i, item) for i, item in enumerate(items)))
+    lines = [f"probe[{index}]: {result}" for index, result in results]
+    return "\n".join(lines)
+
+
 async def do_web_fetch(url: str, connection_info: str, method: str = "GET", body: str = "") -> str:
     """Fetch only the HTTP origin published by this challenge's CTFd record."""
     parsed = urlparse(url)

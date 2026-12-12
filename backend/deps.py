@@ -35,6 +35,7 @@ class SolverDeps:
     model_spec: str = ""
     submit_fn: SubmitFn | None = None  # Deduped flag submission via swarm
     no_submit: bool = False
+    cancel_event: asyncio.Event | None = None
     notify_coordinator: Callable[[str], Coroutine[Any, Any, None]] | None = None
 
 

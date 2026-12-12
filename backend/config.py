@@ -36,6 +36,12 @@ class Settings(BaseSettings):
     max_attempts_per_challenge: int = 3
     container_memory_limit: str = "4g"
     poll_interval_s: float = 1.5
+    # Codex app-server token usage is cumulative. Compact non-interactive
+    # threads periodically so long traces do not replay indefinitely.
+    context_compaction_threshold_tokens: int = 256_000
+    # Bound one model turn so a pathological tool loop cannot consume an
+    # entire context window before the coordinator gets a chance to bump it.
+    max_tool_steps_per_turn: int = 48
 
     # Local-only auth helper. Excluded from model serialization and never persisted.
     chatgpt_plan_auth: Any = Field(default=None, exclude=True, repr=False)

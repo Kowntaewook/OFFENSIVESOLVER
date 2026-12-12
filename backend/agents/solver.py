@@ -42,10 +42,12 @@ from backend.tools.sandbox import (
     tcp_send,
     tcp_recv,
     tcp_close,
+    tcp_batch_exchange,
     web_fetch,
     write_file,
 )
 from backend.tools.vision import view_image
+from backend.tool_policy import allowed_tool_names
 from backend.tracing import SolverTracer
 
 logger = logging.getLogger(__name__)
@@ -62,6 +64,15 @@ class TracingToolset(WrapperToolset[SolverDeps]):
     async def call_tool(
         self, name: str, tool_args: dict[str, Any], ctx: RunContext[SolverDeps], tool: ToolsetTool[SolverDeps]
     ) -> Any:
+        if ctx.deps.confirmed_flag or (ctx.deps.cancel_event and ctx.deps.cancel_event.is_set()):
+            reason = (
+                "ALREADY SOLVED — stop making tool calls and return the confirmed result."
+                if ctx.deps.confirmed_flag
+                else "CANCELLED — another solver already confirmed this challenge."
+            )
+            self.tracer.event("tool_blocked", tool=name, reason=reason)
+            return reason
+
         self.step_counter[0] += 1
         step = self.step_counter[0]
 
@@ -100,11 +111,32 @@ class TracingToolset(WrapperToolset[SolverDeps]):
 
 def _build_toolset(deps: SolverDeps) -> FunctionToolset[SolverDeps]:
     """Build the raw toolset for a solver agent."""
-    tools = [bash, read_file, write_file, list_files, submit_flag, web_fetch, tcp_exchange,
-             tcp_open, tcp_send, tcp_recv, tcp_close, check_findings, notify_coordinator]
-    if deps.use_vision:
-        tools.append(view_image)
-    return FunctionToolset(tools=tools, max_retries=4)
+    available = {
+        "bash": bash,
+        "read_file": read_file,
+        "write_file": write_file,
+        "list_files": list_files,
+        "submit_flag": submit_flag,
+        "web_fetch": web_fetch,
+        "tcp_exchange": tcp_exchange,
+        "tcp_batch_exchange": tcp_batch_exchange,
+        "tcp_open": tcp_open,
+        "tcp_send": tcp_send,
+        "tcp_recv": tcp_recv,
+        "tcp_close": tcp_close,
+        "check_findings": check_findings,
+        "notify_coordinator": notify_coordinator,
+        "view_image": view_image,
+    }
+    allowed = allowed_tool_names(
+        getattr(deps.challenge_meta, "category", ""),
+        getattr(deps.challenge_meta, "connection_info", ""),
+        connection_mode=getattr(deps.challenge_meta, "connection_mode", ""),
+        description=getattr(deps.challenge_meta, "description", ""),
+        use_vision=deps.use_vision,
+        include_check_findings=True,
+    )
+    return FunctionToolset(tools=[available[name] for name in available if name in allowed], max_retries=4)
 
 
 class Solver:
@@ -150,6 +182,7 @@ class Solver:
             web_session=ScopedWebClient(meta.connection_info),
             tcp_session=ScopedTCPClient(meta.connection_info),
             cost_tracker=cost_tracker,
+            cancel_event=self.cancel_event,
         )
         self.loop_detector = LoopDetector()
         self.tracer = SolverTracer(meta.name, self.model_id)

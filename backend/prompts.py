@@ -20,6 +20,7 @@ class ChallengeMeta:
     description: str = ""
     tags: list[str] = field(default_factory=list)
     connection_info: str = ""
+    connection_mode: str = ""
     hints: list[dict[str, Any]] = field(default_factory=list)
     solves: int = 0
 
@@ -34,6 +35,7 @@ class ChallengeMeta:
             description=data.get("description", ""),
             tags=data.get("tags", []),
             connection_info=data.get("connection_info", ""),
+            connection_mode=data.get("connection_mode", ""),
             hints=data.get("hints", []),
             solves=data.get("solves", 0),
         )
@@ -89,7 +91,14 @@ def build_prompt(
             hint = "This is a **web service**. Use the `web_fetch` tool; it is restricted to the published challenge origin."
         elif re.search(r"\b(?:nc|ncat|netcat)\b", conn_info):
             if has_named_tools:
-                hint = "This is a **TCP service**. Use `tcp_open`, `tcp_send`, `tcp_recv`, and `tcp_close` with the exact published host and port to preserve an interactive session; `tcp_exchange` is for one-shot exchanges."
+                mode = (meta.connection_mode or "").strip().lower()
+                if mode in {"interactive", "stateful", "persistent"} or any(
+                    token in f"{meta.category} {meta.description}".lower()
+                    for token in ("persistent session", "persistent tcp", "same connection", "staged session", "staged", "multi-stage", "interactive session")
+                ):
+                    hint = "This is a **stateful TCP service**. Only the persistent session tools are appropriate here: use `tcp_open`, `tcp_send`, `tcp_recv`, and `tcp_close` with the exact published host and port. Do not use a one-shot exchange."
+                else:
+                    hint = "This is a **TCP service**. Prefer the persistent session tools when the protocol has multiple stages; use `tcp_exchange` or `tcp_batch_exchange` only when the service is explicitly stateless."
             else:
                 hint = "This is a **TCP service**. Use `ctf_tcp_open`, `ctf_tcp_send`, `ctf_tcp_recv`, and `ctf_tcp_close` with the exact published host and port to preserve an interactive session."
         else:
@@ -138,6 +147,7 @@ def build_prompt(
             "Work through verified stages: bug, reproducible local PoC, required runtime leak, usable read/write/control primitive, and final flag path. Mark each stage as verified or pending; do not infer one stage from another.",
             "Measure runtime state with the available debugger and interactive service tools. Revise offsets and payloads from observed output or coverage, and preserve successful setup steps when retrying.",
             "Use the persistent `tcp_open` / `tcp_send` / `tcp_recv` / `tcp_close` tools for prompt/response protocols; `tcp_send` already returns the bounded response, so call `tcp_recv` only for additional streaming output. `tcp_open` replaces the existing session, so call it again only after a disconnect or when starting a deliberate fresh session. Reserve `tcp_exchange` for stateless one-shot services. For the Claude shell interface, the corresponding commands are `ctf_tcp_open`, `ctf_tcp_send`, `ctf_tcp_recv`, and `ctf_tcp_close`.",
+            "If the description says the first request leaks a value and a later request uses that value, perform the documented two-stage exchange on the same session before attempting any positional scan. Do not brute-force slots while the same evidence can be tested with one follow-up request.",
         ]
     elif "crypto" in cat_lower:
         lines += [
@@ -201,7 +211,7 @@ def build_prompt(
             "   - Crypto: identify algorithm, weak keys, nonce reuse, padding oracles. "
             "For RSA: use `RsaCtfTool`, sage ECM, or `cado-nfs`."
         ),
-        "   - Pwn: analyze local artifacts; use the persistent `tcp_open` / `tcp_send` / `tcp_recv` session for staged prompt/response services. Use `tcp_exchange` only when the service is explicitly stateless.",
+            "   - Pwn: analyze local artifacts; use the persistent `tcp_open` / `tcp_send` / `tcp_recv` session for staged prompt/response services. Use `tcp_exchange` or `tcp_batch_exchange` only when the service is explicitly stateless.",
         '4. **Ignore placeholder flags** — `CTF{flag}`, `CTF{placeholder}` are not real flags.',
         f"5. {submit_hint}",
         "6. Submit the candidate as soon as you have verified it. After CTFd replies CORRECT or ALREADY SOLVED, stop probing and return the structured result. In its `method` field, write an evidence-backed, detailed Markdown writeup: explain the root cause, the chronological path from the supplied files or service to the flag, exact commands/requests/payloads for a reproducible PoC, and the observed CTFd confirmation. Use only actions and outputs actually observed in this run. If a standalone PoC cannot be reproduced from the recorded evidence, say what is missing instead of inventing it. The UI stores this method and trace evidence; the Markdown file itself is created only when the operator presses the writeup button.",

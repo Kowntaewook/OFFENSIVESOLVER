@@ -11,6 +11,7 @@ from backend.tools.core import (
     ScopedTCPClient,
     ScopedWebClient,
     do_tcp_exchange,
+    do_tcp_batch_exchange,
     do_web_fetch,
     do_write_file,
 )
@@ -83,6 +84,30 @@ async def tcp_exchange(
     """Exchange a small payload with the exact `nc host port` endpoint published for this challenge."""
     connection_info = ctx.deps.challenge_meta.connection_info if ctx.deps.challenge_meta else ""
     return await do_tcp_exchange(connection_info, host, port, payload, payload_base64, timeout_seconds)
+
+
+async def tcp_batch_exchange(
+    ctx: RunContext[SolverDeps],
+    host: str,
+    port: int,
+    payloads: list[str] | None = None,
+    payloads_base64: list[str] | None = None,
+    timeout_seconds: int = 5,
+) -> str:
+    """Run up to 16 independent probes against a stateless published TCP service.
+
+    This tool is intentionally unavailable for Pwn/interactive challenges;
+    use tcp_open/tcp_send/tcp_recv/tcp_close there.
+    """
+    connection_info = ctx.deps.challenge_meta.connection_info if ctx.deps.challenge_meta else ""
+    return await do_tcp_batch_exchange(
+        connection_info,
+        host,
+        port,
+        payloads,
+        payloads_base64,
+        timeout_seconds,
+    )
 
 
 def _tcp_session(ctx: RunContext[SolverDeps]) -> ScopedTCPClient:

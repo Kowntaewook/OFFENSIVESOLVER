@@ -321,6 +321,7 @@ class CTFdClient:
             "description": desc.strip(),
             "value": challenge.get("value", 0),
             "connection_info": challenge.get("connection_info") or "",
+            "connection_mode": challenge.get("connection_mode") or "",
             "tags": tags,
             "solves": challenge.get("solves", 0),
         }
