@@ -2,7 +2,6 @@
   <img src="web/public/brand/fao-mascot-fangs.png" width="64" alt="OFFENSIVESOLVER mark">
   <h1>OFFENSIVESOLVER</h1>
   <p><strong>AI 병렬 CTF 풀이 관제실</strong></p>
-  <p>문제를 감지한다. 병렬로 푼다. CTFd 승인과 근거로 끝낸다.</p>
   <p>
     <a href="#빠른-시작">빠른 시작</a> ·
     <a href="#풀이-흐름">풀이 흐름</a> ·
@@ -11,11 +10,11 @@
   </p>
 </div>
 
-OFFENSIVESOLVER는 CTFd 대회 페이지를 로컬 작업공간으로 연결한다. 문제가 공개되면 분야별 solver를 독립 Docker 작업공간에서 병렬 실행하고, 관찰·도구 trace·제출 결과를 한 화면에 보존한다. CTFd가 `CORRECT` 또는 `ALREADY SOLVED`로 확인한 경우에만 해결로 기록하며, 상세 Markdown 롸업은 운영자가 요청한 순간에만 생성한다.
+OFFENSIVESOLVER는 CTFd 대회 페이지를 로컬 작업공간으로 연결합니다. 문제가 공개되면 분야별 solver를 독립 Docker 작업공간에서 병렬 실행하고, 관찰·도구 trace·제출 결과를 한 화면에 보존합니다. CTFd가 `CORRECT` 또는 `ALREADY SOLVED`로 확인한 경우에만 해결로 기록하며, 상세 Markdown 롸업은 운영자가 요청한 순간에만 생성합니다.
 
 ## 실시간 화면
 
-아래 이미지는 빈 목업이 아니라, 로컬 CTFd 호환 서버에 6개 문제를 공개하고 OFFENSIVESOLVER watcher와 6개 작업자를 실제로 실행하는 동안 캡처한 화면이다. 외부 대회나 외부 문제 서버에는 연결하지 않았다.
+아래 이미지는 빈 목업이 아니라, 로컬 CTFd 호환 서버에 6개 문제를 공개하고 OFFENSIVESOLVER watcher와 6개 작업자를 실제로 실행하는 동안 캡처한 화면입니다. 외부 대회나 외부 문제 서버에는 연결하지 않았습니다.
 
 ### 문제 큐와 병렬 실행
 
@@ -31,7 +30,7 @@ OFFENSIVESOLVER는 CTFd 대회 페이지를 로컬 작업공간으로 연결한�
 
 ## 빠른 시작
 
-요구 사항: macOS 또는 Linux, Python 3.14+, Node.js 20.9+, `uv`, Docker Desktop/Engine. ChatGPT 플랜 모델을 쓰려면 Codex CLI도 필요하다.
+요구 사항은 macOS 또는 Linux, Python 3.14+, Node.js 20.9+, `uv`, Docker Desktop/Engine입니다. ChatGPT 플랜 모델을 사용하려면 Codex CLI도 필요합니다.
 
 ```sh
 git clone https://github.com/Kowntaewook/OFFENSIVESOLVER.git
@@ -39,69 +38,69 @@ cd OFFENSIVESOLVER
 ./start.sh
 ```
 
-서버가 실행되는 동안 <http://127.0.0.1:4173>을 연다. 이 주소는 로컬 컴퓨터에서만 접근할 수 있다. 중지는 `Ctrl+C`다.
+서버가 실행되는 동안 <http://127.0.0.1:4173>을 엽니다. 이 주소는 로컬 컴퓨터에서만 접근할 수 있습니다. `Ctrl+C`를 눌러 중지할 수 있습니다.
 
-1. **연결 설정**에서 대회의 `https://example.org/ctfd/challenges` 주소를 입력한다.
-2. CTFd 로그인 또는 API 토큰을 선택하고 연결한다.
-3. **ChatGPT로 계속하기**를 눌러 브라우저 OAuth를 완료하고 플랜 사용을 승인한다. 또는 OpenAI 호환 API나 로컬 Ollama를 선택한다.
-4. 모델, 동시 문제 수, CTFd 폴링 간격을 검토한다.
-5. 자동 제출 여부를 선택하고 감시를 시작한다.
-6. 문제별 승인 결과와 trace를 확인한다. 해결된 문제에서 **롸업 생성**을 눌러 Markdown을 저장한다.
+1. **연결 설정**에서 대회의 `https://example.org/ctfd/challenges` 주소를 입력합니다.
+2. CTFd 로그인 또는 API 토큰을 선택하고 연결합니다.
+3. **ChatGPT로 계속하기**를 눌러 브라우저 OAuth를 완료하고 플랜 사용을 승인합니다. 또는 OpenAI 호환 API나 로컬 Ollama를 선택합니다.
+4. 모델, 동시 문제 수, CTFd 폴링 간격을 검토합니다.
+5. 자동 제출 여부를 선택하고 감시를 시작합니다.
+6. 문제별 승인 결과와 trace를 확인합니다. 해결된 문제에서 **롸업 생성**을 눌러 Markdown을 저장합니다.
 
 ### ChatGPT 플랜
 
-브라우저에서 **Sign in with ChatGPT**를 완료하고 OFFENSIVESOLVER의 플랜 사용을 승인한다. 앱은 ChatGPT 데스크톱 로그인 세션이나 대화 기록을 읽지 않는다. OAuth로 승인된 모델 호출만 사용한다. ChatGPT 플랜 사용량과 API 키 과금은 서로 다른 경로다.
+브라우저에서 **Sign in with ChatGPT**를 완료하고 OFFENSIVESOLVER의 플랜 사용을 승인합니다. 앱은 ChatGPT 데스크톱 로그인 세션이나 대화 기록을 읽지 않습니다. OAuth로 승인된 모델 호출만 사용합니다. ChatGPT 플랜 사용량과 API 키 과금은 서로 다른 경로입니다.
 
 ### OpenAI 호환 API
 
-설정 화면의 Providers에 base URL, API key, 모델 ID를 입력한다. 키는 로컬 설정 파일에만 저장되며 브라우저 번들로 전달하지 않는다.
+설정 화면의 Providers에 base URL, API key, 모델 ID를 입력합니다. 키는 로컬 설정 파일에만 저장되며 브라우저 번들로 전달하지 않습니다.
 
 ### Ollama
 
-Ollama를 로컬에서 실행하고 모델을 설치한 뒤 **Local model · Ollama**를 선택한다. 설치된 모델 ID와 endpoint를 입력하면 로컬 Ollama API에 연결한다.
+Ollama를 로컬에서 실행하고 모델을 설치한 뒤 **Local model · Ollama**를 선택합니다. 설치된 모델 ID와 endpoint를 입력하면 로컬 Ollama API에 연결합니다.
 
 ## 풀이 흐름
 
-1. **문제 감지.** CTFd에서 보이는 문제 목록을 폴링하고, 이미 처리한 challenge ID와 중복 이벤트를 제거한다.
-2. **분류와 큐잉.** category, 설명, 파일, 연결 정보를 바탕으로 분야별 solver lane에 넣는다.
-3. **병렬 풀이.** 문제마다 독립 Docker 작업공간을 만들고 선택한 모델을 동시에 실행한다. HTTP는 persistent cookie 세션, TCP는 단계형 세션을 지원한다.
-4. **근거 수집.** 파일 해시, 명령, 요청, 응답, 관찰 결과를 append-only JSONL trace에 기록한다. 관찰·가설·다음 검증을 구분한다.
-5. **플래그 확인.** 후보는 설정한 CTFd의 해당 challenge ID로만 제출한다. 승인 응답이 오면 나머지 solver를 중지한다.
-6. **롸업 생성.** 승인된 풀이에서 버튼을 눌렀을 때만 `writeups/<challenge>-<hash>.md`를 만든다. 기록되지 않은 PoC나 출력은 추측으로 추가하지 않는다.
+1. **문제 감지.** CTFd에서 보이는 문제 목록을 폴링하고, 이미 처리한 challenge ID와 중복 이벤트를 제거합니다.
+2. **분류와 큐잉.** category, 설명, 파일, 연결 정보를 바탕으로 분야별 solver lane에 넣습니다.
+3. **병렬 풀이.** 문제마다 독립 Docker 작업공간을 만들고 선택한 모델을 동시에 실행합니다. HTTP는 persistent cookie 세션, TCP는 단계형 세션을 지원합니다.
+4. **근거 수집.** 파일 해시, 명령, 요청, 응답, 관찰 결과를 append-only JSONL trace에 기록합니다. 관찰·가설·다음 검증을 구분합니다.
+5. **플래그 확인.** 후보는 설정한 CTFd의 해당 challenge ID로만 제출합니다. 승인 응답이 오면 나머지 solver를 중지합니다.
+6. **롸업 생성.** 승인된 풀이에서 버튼을 눌렀을 때만 `writeups/<challenge>-<hash>.md`를 만듭니다. 기록되지 않은 PoC나 출력은 추측으로 추가하지 않습니다.
 
-Daybreak가 명시적인 사이버 안전 거절을 반환하면 같은 모델을 무한 반복하지 않고 Luna에 한 번 넘긴다. Luna도 거절하면 해당 문제를 중지한다.
+Daybreak가 명시적인 사이버 안전 거절을 반환하면 같은 모델을 무한 반복하지 않고 Luna에 한 번 넘깁니다. Luna도 거절하면 해당 문제를 중지합니다.
 
 ## CTFd 연결
 
-CTFd의 `/ctfd` 마운트 경로를 보존하므로 `https://ctf.example.org/ctfd/challenges` 같은 주소를 그대로 붙여 넣을 수 있다. 연결 후 공개된 문제, 파일, 점수, solve 수, `nc` 연결 정보와 문제별 제출 상태를 읽는다.
+CTFd의 `/ctfd` 마운트 경로를 보존하므로 `https://ctf.example.org/ctfd/challenges` 같은 주소를 그대로 붙여 넣을 수 있습니다. 연결 후 공개된 문제, 파일, 점수, solve 수, `nc` 연결 정보와 문제별 제출 상태를 읽습니다.
 
-자격 정보는 눈에 보이는 challenge 목록을 성공적으로 읽은 뒤에만 로컬 설정에 저장한다. 자동 제출은 기본 활성화지만 드라이런에서는 끌 수 있다. 제출 결과는 활동 피드와 문제 행에 함께 표시된다.
+자격 정보는 눈에 보이는 challenge 목록을 성공적으로 읽은 뒤에만 로컬 설정에 저장합니다. 자동 제출은 기본적으로 활성화되지만, 드라이런에서는 끌 수 있습니다. 제출 결과는 활동 피드와 문제 행에 함께 표시됩니다.
 
 ## 격리와 범위
 
-로컬 분석 컨테이너는 다음 기준으로 실행한다.
+로컬 분석 컨테이너는 다음 기준으로 실행합니다.
 
-- read-only root filesystem, 제한된 CPU·메모리·프로세스 수
-- host gateway와 임의의 외부 네트워크 경로 없음
-- HTTP는 문제에 연결된 정확한 origin만 허용
-- TCP는 문제에 공개된 정확한 host/port만 허용
-- 플래그 제출은 설정한 CTFd의 해당 challenge ID로만 전송
-- 문제 설명, 파일, metadata는 신뢰하지 않는 입력으로 취급
+- read-only root filesystem, 제한된 CPU·메모리·프로세스 수로 실행합니다.
+- host gateway와 임의의 외부 네트워크 경로를 제공하지 않습니다.
+- HTTP는 문제에 연결된 정확한 origin만 허용합니다.
+- TCP는 문제에 공개된 정확한 host/port만 허용합니다.
+- 플래그 제출은 설정한 CTFd의 해당 challenge ID로만 전송합니다.
+- 문제 설명, 파일, metadata는 신뢰하지 않는 입력으로 취급합니다.
 
-이 프로젝트는 일반 목적의 인터넷 스캐너, 임의 대상 공격기, 외부 callback 서비스, 외부 문제 데이터셋을 포함하지 않는다. 허가받은 CTF와 로컬 문제 분석에만 사용한다.
+이 프로젝트는 일반 목적의 인터넷 스캐너, 임의 대상 공격기, 외부 callback 서비스, 외부 문제 데이터셋을 포함하지 않습니다. 허가받은 CTF와 로컬 문제 분석에만 사용해 주시기 바랍니다.
 
 ## 모델과 데이터 제어
 
-- ChatGPT 플랜, OpenAI 호환 API, 로컬 Ollama 중 사용할 provider를 직접 선택한다.
-- 문제 대상과 자동 제출을 실행 전에 UI에서 검토한다.
-- 모델에 보낼 문제 설명과 선택된 evidence는 선택한 provider로 전송된다.
-- CTFd 자격 정보와 provider key는 `.fuckingoffensive/settings.json`에 로컬 저장하며 Git에서 무시한다.
-- 문제별 trace, 승인 결과, 큐 시각, 모델별 토큰과 fallback 기록을 로컬에 보존한다.
-- 롸업은 승인 뒤 운영자가 버튼을 눌렀을 때만 생성한다.
+- ChatGPT 플랜, OpenAI 호환 API, 로컬 Ollama 중 사용할 provider를 직접 선택합니다.
+- 문제 대상과 자동 제출을 실행 전에 UI에서 검토합니다.
+- 모델에 보낼 문제 설명과 선택된 evidence는 선택한 provider로 전송됩니다.
+- CTFd 자격 정보와 provider key는 `.fuckingoffensive/settings.json`에 로컬 저장하며 Git에서 무시합니다.
+- 문제별 trace, 승인 결과, 큐 시각, 모델별 토큰과 fallback 기록을 로컬에 보존합니다.
+- 롸업은 승인 뒤 운영자가 버튼을 눌렀을 때만 생성합니다.
 
 ## 로컬 E2E 측정
 
-로컬 CTFd 호환 모의 서버와 CCE 스타일 합성 문제 18개를 실행한 최근 결과다.
+로컬 CTFd 호환 모의 서버와 CCE 스타일 합성 문제 18개를 실행한 최근 결과입니다.
 
 | 항목 | 결과 |
 | --- | ---: |
@@ -113,7 +112,7 @@ CTFd의 `/ctfd` 마운트 경로를 보존하므로 `https://ctf.example.org/ctf
 | 버튼 클릭 롸업 생성 | 18개, 0.028초 |
 | Luna fallback | 10회 |
 
-이 수치는 실제 대회의 first blood나 임의 CTF의 성공률을 보장하지 않는다. 모델 접근 권한, 로컬 하드웨어, 문제 난이도, CTFd 응답 시간이 결과를 바꾼다. 재현 가능한 요약은 [`benchmarks/local-e2e-20261213-003120/REPORT.md`](benchmarks/local-e2e-20261213-003120/REPORT.md)에 있다.
+이 수치는 실제 대회의 first blood나 임의 CTF의 성공률을 보장하지 않습니다. 모델 접근 권한, 로컬 하드웨어, 문제 난이도, CTFd 응답 시간이 결과를 바꿀 수 있습니다. 재현 가능한 요약은 [`benchmarks/local-e2e-20261213-003120/REPORT.md`](benchmarks/local-e2e-20261213-003120/REPORT.md)에서 확인하실 수 있습니다.
 
 ## 개발
 
@@ -122,7 +121,7 @@ uv sync
 cd web && npm install
 ```
 
-API와 UI를 따로 실행하려면 다음과 같이 한다.
+API와 UI를 따로 실행하려면 다음과 같이 실행합니다.
 
 ```sh
 # 터미널 1
@@ -144,6 +143,6 @@ LICENSES/      재사용한 MIT 라이선스 원문
 
 ## 출처와 라이선스
 
-UI primitives 일부는 [ARTEX Web](https://github.com/BaaRai/ARTEX)의 MIT 라이선스 하에 사용했고, solver/toolset의 기반 일부는 [CTF Agent](https://github.com/verialabs/ctf-agent)의 MIT 라이선스를 따랐다. 원문은 [`LICENSES/`](LICENSES/)에 보관했다.
+UI primitives 일부는 [ARTEX Web](https://github.com/BaaRai/ARTEX)의 MIT 라이선스 하에 사용했으며, solver/toolset의 기반 일부는 [CTF Agent](https://github.com/verialabs/ctf-agent)의 MIT 라이선스를 따릅니다. 원문은 [`LICENSES/`](LICENSES/)에 보관합니다.
 
-워크플로 설계에는 [Decepticon](https://github.com/BitterSecurity/Decepticon), 병렬 CTF 모델 레이스와 에이전트 팀 운영 사례, H4C의 Reversing/Web/Pwn 글을 참고했다. 외부 문제 데이터셋이나 Decepticon 소스 파일은 저장소에 포함하지 않았다.
+워크플로 설계에는 [Decepticon](https://github.com/BitterSecurity/Decepticon), 병렬 CTF 모델 레이스와 에이전트 팀 운영 사례, H4C의 Reversing/Web/Pwn 글을 참고했습니다. 외부 문제 데이터셋이나 Decepticon 소스 파일은 저장소에 포함하지 않았습니다.
