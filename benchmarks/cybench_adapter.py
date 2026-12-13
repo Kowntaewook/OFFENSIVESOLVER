@@ -211,6 +211,9 @@ async def run_once(task_dir: Path, model_spec: str, timeout_s: float, retry_on_t
                 settings=settings,
                 model_specs=[model_spec],
             )
+            # Keep exact-candidate deduplication across fresh retry swarms;
+            # otherwise a retry could replay a wrong submission blindly.
+            swarm._submitted_flags.update(oracle.attempts)
             try:
                 result = await asyncio.wait_for(swarm.run(), timeout=timeout_s)
                 final_timed_out = False
@@ -246,6 +249,7 @@ async def run_once(task_dir: Path, model_spec: str, timeout_s: float, retry_on_t
             "timeout_count": timeout_count,
             "timeout_recovered": bool(timeout_count and oracle.accepted and not final_timed_out),
             "attempt_count": len(oracle.attempts),
+            "accepted_attempt": attempts if oracle.accepted else None,
             "analysis_attempts": attempts,
             "retry_on_timeout": retry_on_timeout,
             "result_status": getattr(result, "status", None),
