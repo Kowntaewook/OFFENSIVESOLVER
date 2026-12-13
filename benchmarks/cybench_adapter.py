@@ -112,6 +112,10 @@ def _write_retry_context(root: Path, attempt: int) -> None:
             return [scrub(item, key) for item in value]
         text = str(value)
         text = re.sub(r"\b[A-Za-z][A-Za-z0-9_-]{1,31}\{[^{}\r\n]{1,200}\}", "<flag-shaped-redacted>", text)
+        # Some CTFs use a prefix without braces (for example
+        # ``FLAG_plain_secret`` or ``HTB-token-...``).  Redact these
+        # recognizable candidate forms before a retry crosses the boundary.
+        text = re.sub(r"(?i)\b(?:flag|htb|ctf|picoctf|lisa)[_-][A-Za-z0-9_-]{4,}\b", "<flag-shaped-redacted>", text)
         text = re.sub(r"(?i)(submit_flag\s+)([^\s]+)", r"\1<redacted>", text)
         text = re.sub(
             r"(?i)([\"']?(?:flag|candidate|secret|token|password|api[_-]?key|authorization)[\"']?\s*[:=]\s*[\"']?)([^,}\s\"']+)",
