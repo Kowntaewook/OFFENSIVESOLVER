@@ -166,3 +166,67 @@ def test_auto_uses_ghidra_for_foreign_elf_when_qemu_is_inherited(tmp_path: Path)
 
     asyncio.run(scenario())
 
+
+def test_auto_rejects_specialized_image_for_wrong_daemon_arch(tmp_path: Path) -> None:
+    dist = tmp_path / "distfiles"
+    dist.mkdir()
+    (dist / "readme.txt").write_text("reverse challenge")
+
+    class Images:
+        async def list(self):
+            return [{"RepoTags": [
+                "fuckingoffensive-sandbox:latest",
+                "fuckingoffensive-sandbox-ghidra:latest",
+            ]}]
+
+        async def inspect(self, reference):
+            return {
+                "Architecture": "amd64",
+                "Os": "linux",
+                "Config": {"Labels": {"org.offensivesolver.capability.ghidra": "true"}},
+            }
+
+    class Docker:
+        images = Images()
+
+    async def scenario() -> None:
+        selected = await select_sandbox_image(
+            Docker(), "auto", str(tmp_path), category="Reverse", daemon_arch="arm64"
+        )
+        assert selected.image == "fuckingoffensive-sandbox"
+        assert "unavailable: Ghidra" in selected.reason
+
+    asyncio.run(scenario())
+
+
+def test_auto_rejects_qemu_image_for_wrong_daemon_arch(tmp_path: Path) -> None:
+    dist = tmp_path / "distfiles"
+    dist.mkdir()
+    binary = bytearray(64)
+    binary[:4] = b"\x7fELF"
+    binary[4:6] = b"\x02\x01"
+    binary[18:20] = (62).to_bytes(2, "little")
+    (dist / "chall").write_bytes(binary)
+
+    class Images:
+        async def list(self):
+            return [{"RepoTags": [
+                "fuckingoffensive-sandbox:latest",
+                "fuckingoffensive-sandbox-qemu:latest",
+            ]}]
+
+        async def inspect(self, reference):
+            return {"Architecture": "amd64", "Os": "linux", "Config": {"Labels": {}}}
+
+    class Docker:
+        images = Images()
+
+    async def scenario() -> None:
+        selected = await select_sandbox_image(
+            Docker(), "auto", str(tmp_path), category="Reverse", daemon_arch="arm64"
+        )
+        assert selected.image == "fuckingoffensive-sandbox"
+        assert "QEMU" in selected.reason
+
+    asyncio.run(scenario())
+

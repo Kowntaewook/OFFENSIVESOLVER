@@ -149,7 +149,11 @@ class DockerSandbox:
             try:
                 image_info = await self._docker.images.inspect(self.image)
                 if self.selection:
-                    self.selection = replace(self.selection, image_id=str(image_info.get("Id", "")))
+                    self.selection = replace(
+                        self.selection,
+                        image_id=str(image_info.get("Id", "")),
+                        image_architecture=str(image_info.get("Architecture", "")),
+                    )
             except Exception as exc:
                 logger.warning("Could not inspect selected sandbox image %s: %s", self.image, exc)
 
@@ -228,11 +232,22 @@ class DockerSandbox:
                             image=self.image,
                             reason=f"specialised image start failed; fell back to {self.image}",
                             image_id="",
+                            image_architecture="",
                         )
                     config["Image"] = self.image
                     config["Env"] = []
                     self._container = await self._docker.containers.create(config)
                     await self._container.start()
+                    try:
+                        fallback_info = await self._docker.images.inspect(self.image)
+                        if self.selection:
+                            self.selection = replace(
+                                self.selection,
+                                image_id=str(fallback_info.get("Id", "")),
+                                image_architecture=str(fallback_info.get("Architecture", "")),
+                            )
+                    except Exception as fallback_inspect_exc:
+                        logger.warning("Could not inspect fallback sandbox image %s: %s", self.image, fallback_inspect_exc)
                 else:
                     raise
             await _track_start()

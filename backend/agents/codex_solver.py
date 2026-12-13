@@ -267,6 +267,7 @@ class CodexSolver:
                 ghidra_available="ghidra" in self.sandbox.selection.image.lower(),
                 qemu_available="qemu" in self.sandbox.selection.image.lower(),
                 binary_architectures=self.sandbox.selection.binary_architectures,
+                image_architecture=self.sandbox.selection.image_architecture,
             )
 
         distfile_names = list_distfiles(self.challenge_dir)

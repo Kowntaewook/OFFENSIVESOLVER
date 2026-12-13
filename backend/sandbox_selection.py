@@ -30,6 +30,7 @@ class SandboxSelection:
     available_images: tuple[str, ...]
     binary_architectures: tuple[str, ...] = ()
     image_id: str = ""
+    image_architecture: str = ""
 
 
 def _normalise_arch(value: str) -> str:
@@ -113,14 +114,16 @@ def _image_available(images: set[str], reference: str) -> bool:
     return any(tag.startswith((f"{reference}:", f"{reference}@")) for tag in images)
 
 
-async def _image_has_capability(docker: Any, images: set[str], reference: str, capability: str) -> bool:
+async def _image_has_capability(
+    docker: Any,
+    images: set[str],
+    reference: str,
+    capability: str,
+    host_arch: str = "",
+) -> bool:
     """Require a build-time capability label for specialised images."""
     if not _image_available(images, reference):
         return False
-    # Legacy base/QEMU images predate capability labels. Their names are still
-    # supported; the Ghidra images are new and must prove their preflight.
-    if capability == "qemu" and reference == QEMU_IMAGE:
-        return True
     if capability not in {"ghidra", "qemu"}:
         return True
     refs = [tag for tag in images if tag.startswith((f"{reference}:", f"{reference}@"))]
@@ -128,7 +131,21 @@ async def _image_has_capability(docker: Any, images: set[str], reference: str, c
         info = await docker.images.inspect(refs[0] if refs else reference)
     except Exception:
         return False
+    image_os = str(info.get("Os", "linux")).lower()
+    image_arch = _normalise_arch(str(info.get("Architecture", "")))
+    # A specialised image contains native Ghidra components. Do not select a
+    # locally tagged image built for a different Docker daemon architecture.
+    # Keep unknown metadata compatible with older Docker mocks/registries.
+    host_arch = _normalise_arch(host_arch)
+    if image_os not in {"", "linux"}:
+        return False
+    if host_arch in {"arm64", "amd64"} and image_arch in {"arm64", "amd64"} and image_arch != host_arch:
+        return False
     labels = (info.get("Config") or {}).get("Labels") or {}
+    # Legacy QEMU overlay images predate capability labels; their name is the
+    # compatibility contract, but the platform check above still applies.
+    if capability == "qemu" and reference == QEMU_IMAGE:
+        return True
     return str(labels.get(f"org.offensivesolver.capability.{capability}", "")).lower() == "true"
 
 
@@ -168,10 +185,10 @@ async def select_sandbox_image(
     needs_qemu = arch == "arm64" and "x86_64" in binary_arches
 
     has_ghidra_qemu = (
-        await _image_has_capability(docker, available_short, GHIDRA_QEMU_IMAGE, "ghidra")
-        and await _image_has_capability(docker, available_short, GHIDRA_QEMU_IMAGE, "qemu")
+        await _image_has_capability(docker, available_short, GHIDRA_QEMU_IMAGE, "ghidra", arch)
+        and await _image_has_capability(docker, available_short, GHIDRA_QEMU_IMAGE, "qemu", arch)
     )
-    has_ghidra = await _image_has_capability(docker, available_short, GHIDRA_IMAGE, "ghidra")
+    has_ghidra = await _image_has_capability(docker, available_short, GHIDRA_IMAGE, "ghidra", arch)
 
     if needs_ghidra and needs_qemu and has_ghidra_qemu:
         image = GHIDRA_QEMU_IMAGE
@@ -181,7 +198,7 @@ async def select_sandbox_image(
     elif needs_ghidra and has_ghidra:
         image = GHIDRA_IMAGE
         reason = "Reverse/binary evidence; validated Ghidra image available"
-    elif needs_qemu and _image_available(available_short, QEMU_IMAGE):
+    elif needs_qemu and await _image_has_capability(docker, available_short, QEMU_IMAGE, "qemu", arch):
         image = QEMU_IMAGE
         reason = "x86 binary evidence on ARM64; QEMU image available (Ghidra unavailable)"
     elif _image_available(available_short, BASE_IMAGE):

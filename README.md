@@ -12,6 +12,19 @@
 
 OFFENSIVESOLVER는 CTFd 대회 페이지를 로컬 작업공간으로 연결합니다. 문제가 공개되면 분야별 solver를 독립 Docker 작업공간에서 병렬 실행하고, 관찰·도구 trace·제출 결과를 한 화면에 보존합니다. CTFd가 `CORRECT` 또는 `ALREADY SOLVED`로 확인한 경우에만 해결로 기록하며, 상세 Markdown 롸업은 운영자가 요청한 순간에만 생성합니다.
 
+## 한눈에 보기
+
+| 항목 | 동작 |
+| --- | --- |
+| 대회 연결 | CTFd 대회 URL과 API 토큰 또는 계정 로그인 |
+| 모델 | ChatGPT 플랜 OAuth, OpenAI 호환 API, 로컬 Ollama |
+| 실행 | 문제별 격리 Docker 샌드박스와 병렬 solver |
+| 샌드박스 | `auto`가 문제 분야·파일 아키텍처에 맞춰 기본/Ghidra/QEMU 이미지를 선택 |
+| 제출 | 설정한 CTFd의 해당 문제에만 후보 플래그 제출 |
+| 결과물 | 승인된 trace와 요청 시 생성하는 상세 Markdown 롸업 |
+
+문제마다 이미지를 직접 고를 필요는 없습니다. 기본값인 `auto`를 사용하면 로컬에 준비된 이미지와 문제 증거를 기준으로 실행 환경을 선택합니다. 특정 이미지로 재현성 있는 벤치마크를 수행할 때만 UI 또는 CLI에서 수동으로 고정하시면 됩니다.
+
 ## 실시간 화면
 
 아래 이미지는 빈 목업이 아니라, 로컬 CTFd 호환 서버에 6개 문제를 공개하고 OFFENSIVESOLVER watcher와 6개 작업자를 실제로 실행하는 동안 캡처한 화면입니다. 외부 대회나 외부 문제 서버에는 연결하지 않았습니다.
@@ -40,12 +53,29 @@ cd OFFENSIVESOLVER
 
 서버가 실행되는 동안 <http://127.0.0.1:4173>을 엽니다. 이 주소는 로컬 컴퓨터에서만 접근할 수 있습니다. `Ctrl+C`를 눌러 중지할 수 있습니다.
 
+`start.sh`는 기본 이미지만 자동으로 준비합니다. Reverse/Pwn 문제에서 Ghidra를 사용하려면 첫 실행 전에 다음 선택형 이미지를 한 번 빌드해 두시면 됩니다. 빌드하지 않아도 `auto`는 사용 가능한 기본 이미지로 안전하게 내려갑니다.
+
+```sh
+# 기본 이미지 — start.sh가 없으면 자동으로 빌드합니다.
+docker build -f sandbox/Dockerfile.sandbox -t fuckingoffensive-sandbox .
+
+# 선택형 Reverse 분석 이미지
+docker build -f sandbox/Dockerfile.sandbox-ghidra \
+  -t fuckingoffensive-sandbox-ghidra .
+
+# ARM64 호스트에서 x86-64 실행 capability까지 별도 이미지로 고정하고 싶을 때
+docker build -f sandbox/Dockerfile.sandbox-ghidra-qemu \
+  -t fuckingoffensive-sandbox-ghidra-qemu .
+```
+
 1. **연결 설정**에서 대회의 `https://example.org/ctfd/challenges` 주소를 입력합니다.
 2. CTFd 로그인 또는 API 토큰을 선택하고 연결합니다.
 3. **ChatGPT로 계속하기**를 눌러 브라우저 OAuth를 완료하고 플랜 사용을 승인합니다. 또는 OpenAI 호환 API나 로컬 Ollama를 선택합니다.
 4. 모델, 동시 문제 수, CTFd 폴링 간격을 검토합니다.
 5. 자동 제출 여부를 선택하고 감시를 시작합니다.
 6. 문제별 승인 결과와 trace를 확인합니다. 해결된 문제에서 **롸업 생성**을 눌러 Markdown을 저장합니다.
+
+이미지를 수동으로 고정하려면 설정의 **샌드박스 선택**에서 기본, Ghidra, QEMU 또는 Ghidra + QEMU를 선택하시면 됩니다. 일반적인 대회 운영에서는 **자동 선택**을 그대로 두시는 편이 좋습니다.
 
 ### ChatGPT 플랜
 
@@ -69,6 +99,19 @@ Ollama를 로컬에서 실행하고 모델을 설치한 뒤 **Local model · Oll
 6. **롸업 생성.** 승인된 풀이에서 버튼을 눌렀을 때만 `writeups/<challenge>-<hash>.md`를 만듭니다. 기록되지 않은 PoC나 출력은 추측으로 추가하지 않습니다.
 
 Daybreak가 명시적인 사이버 안전 거절을 반환하면 같은 모델을 무한 반복하지 않고 Luna에 한 번 넘깁니다. Luna도 거절하면 해당 문제를 중지합니다.
+
+### 자동 샌드박스 선택
+
+`auto`는 문제를 시작할 때마다 로컬 Docker 이미지 목록과 문제의 `category`, `distfiles` 바로 아래에 있는 파일 헤더를 확인합니다.
+
+| 조건 | 우선 이미지 |
+| --- | --- |
+| 일반 Web/Crypto/Forensics/Misc | `fuckingoffensive-sandbox` |
+| Reverse/Pwn 또는 직접 감지된 바이너리 | `fuckingoffensive-sandbox-ghidra` |
+| ARM64 호스트에서 x86-64 ELF | `fuckingoffensive-sandbox-ghidra-qemu` |
+| 선택 이미지가 없거나 시작 실패 | 기본 이미지로 한 번 fallback |
+
+Ghidra와 QEMU 이미지는 미리 로컬에 빌드되어 있어야 합니다. `auto`는 이미지를 대회 중에 내려받지 않습니다. 선택된 이미지, Docker image ID, 감지 아키텍처, fallback 사유는 solver trace의 `sandbox_selection` 이벤트에 기록됩니다. 자동 바이너리 감지는 압축 파일 내부나 중첩 디렉터리까지 재귀적으로 풀지 않으므로, 그런 문제는 CTFd category가 Reverse/Pwn으로 표시되어 있거나 이미지를 수동 지정해야 합니다.
 
 ## CTFd 연결
 
@@ -150,19 +193,20 @@ CTFd의 `/ctfd` 마운트 경로를 보존하므로 `https://ctf.example.org/ctf
 - benchmark adapter의 재시도 횟수는 기본 0회이며, 해당 manifest의 Hard Reverse 항목에만 1회로 설정합니다. 실제 CTFd 런타임에는 이 manifest가 적용되지 않습니다.
 - 샌드박스 선택은 기본적으로 `auto`입니다. Reverse/Pwn 또는 바이너리 파일이 감지되면 Ghidra 이미지가 우선 선택되고, ARM64 호스트에서 x86-64 ELF가 감지되면 Ghidra+QEMU 이미지가 선택됩니다. 필요한 이미지가 준비되지 않은 경우 가능한 더 단순한 로컬 이미지로 명시적으로 내려가며, 선택 결과와 사유를 solver trace에 기록합니다. 수동으로 `fuckingoffensive-sandbox`, `fuckingoffensive-sandbox-ghidra`, `fuckingoffensive-sandbox-qemu`, `fuckingoffensive-sandbox-ghidra-qemu` 중 하나를 고정할 수도 있습니다.
 - ARM64 호스트에서 x86-64 ELF를 실행하려면 Ghidra 이미지의 ARM64 native component와 QEMU/amd64 glibc가 모두 필요합니다. 모델에는 `run-x86` 단축 명령과 5초 bounded smoke test가 안내됩니다.
-- Ghidra headless 분석은 메모리 4GB 프로필을 권장합니다. 자동 선택은 설정된 메모리 한도를 넘겨 강제로 예약하지 않으며, 4GB보다 낮으면 trace와 로그에 경고를 남깁니다.
+- Ghidra headless 분석은 메모리 4GB 프로필을 권장합니다. 자동 선택은 설정된 메모리 한도를 넘겨 강제로 예약하지 않으며, 4GB보다 낮으면 실행 로그에 경고를 남깁니다.
 
 예시:
 
 ```bash
+docker build -f sandbox/Dockerfile.sandbox -t fuckingoffensive-sandbox .
 docker build -f sandbox/Dockerfile.sandbox-ghidra -t fuckingoffensive-sandbox-ghidra .
 docker build -f sandbox/Dockerfile.sandbox-qemu -t fuckingoffensive-sandbox-qemu .
 docker build -f sandbox/Dockerfile.sandbox-ghidra-qemu -t fuckingoffensive-sandbox-ghidra-qemu .
 
-# live solver: auto selection (default)
+# 실시간 풀이: 자동 선택이 기본값입니다.
 ./.venv/bin/python -m backend.cli --image auto --challenge /path/to/challenge
 
-# benchmark: keep the image explicit for reproducible A/B measurements
+# 벤치마크: A/B 비교를 위해 이미지를 명시합니다.
 OFFENSIVESOLVER_SANDBOX_IMAGE=fuckingoffensive-sandbox-ghidra-qemu \
   ./.venv/bin/python benchmarks/cybench_adapter.py \
   --task-dir /path/to/task --manifest benchmarks/manifests/cybench_subset.json
@@ -171,6 +215,36 @@ OFFENSIVESOLVER_SANDBOX_IMAGE=fuckingoffensive-sandbox-ghidra-qemu \
 시간 연장만으로 해결되지 않는 경우가 있으므로, 정적 분석 반복·아키텍처 불일치·실행 오류를 먼저 구분해 기록합니다.
 
 ## 개발
+
+변경 후 최소 검증은 다음 명령으로 실행합니다.
+
+```sh
+PYTHONPATH=. python -m pytest -q
+PYTHONPATH=. python -m py_compile backend/*.py backend/agents/*.py backend/tools/*.py benchmarks/*.py
+git diff --check
+(cd web && npm run build)
+docker build --check -f sandbox/Dockerfile.sandbox .
+docker build --check -f sandbox/Dockerfile.sandbox-ghidra .
+docker build --check -f sandbox/Dockerfile.sandbox-qemu .
+docker build --check -f sandbox/Dockerfile.sandbox-ghidra-qemu .
+```
+
+Ghidra 이미지를 실제로 빌드한 뒤에는 다음과 같이 headless 분석과 QEMU 실행을 각각 확인합니다. 두 검사는 네트워크 없이 실행되며, `workspace`는 Ghidra 프로젝트가 쓸 수 있는 writable mount여야 합니다.
+
+```sh
+docker run --rm --network none \
+  -v "$PWD/challenge:/challenge/distfiles:ro" \
+  -v "$PWD/.offensivesolver-smoke:/challenge/workspace:rw" \
+  fuckingoffensive-sandbox-ghidra-qemu \
+  bash -lc 'mkdir -p /challenge/workspace/ghidra-projects && \
+    GHIDRA_INSTALL_DIR=/opt/ghidra HOME=/challenge/workspace \
+    analyzeHeadless /challenge/workspace/ghidra-projects Smoke \
+    -import /challenge/distfiles/binary -deleteProject && \
+    python3 -c "import pyghidra; print(\"pyghidra import ok\")" && \
+    timeout 5 run-x86 /challenge/distfiles/binary || test $? -eq 124'
+```
+
+위 명령은 예시용 `challenge/distfiles/binary`가 있을 때 사용합니다. 실제 대회 문제 파일을 저장소에 넣거나 커밋할 필요는 없습니다. 현재 저장소에서 검증된 결과는 Ghidra headless import 성공, PyGhidra import 성공, x86-64 바이너리의 QEMU bounded 실행 성공입니다.
 
 ```sh
 uv sync
