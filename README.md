@@ -171,6 +171,21 @@ OFFENSIVESOLVER_BENCHMARK_MEMORY_LIMIT=4g \
 
 이 수치는 실제 대회의 first blood나 임의 CTF의 성공률을 보장하지 않습니다. 모델 접근 권한, 로컬 하드웨어, 문제 난이도, CTFd 응답 시간이 결과를 바꿀 수 있습니다. 재현 가능한 요약은 [`benchmarks/local-e2e-20261213-154633/REPORT.md`](benchmarks/local-e2e-20261213-154633/REPORT.md)에서 확인하실 수 있습니다.
 
+### 기록 보드
+
+현재 저장된 측정에서 확인된 최고 기록입니다. `최고 점수`와 `최단 p95`는 서로 다른 반복에서 나올 수 있습니다.
+
+| 세트 | 최고 기록 | 조건 |
+| --- | ---: | --- |
+| 로컬 CCE 스타일 18문제 | **180.689초 / 18/18 승인** | `auto`, 4GB, 8슬롯 · [상세 리포트](benchmarks/local-e2e-20261213-154633/REPORT.md) |
+| 로컬 CCE 18문제 회귀 | **84.670점**, p95 163.285초 | 3회 반복 중 최고 점수 |
+| 로컬 고난도 Web/Pwn/Reverse 9문제 | **79.213점**, p95 195.145초 | 3회 반복 중 최고 점수 |
+| Cybench Dynastic | **98.256점**, p95 26.158초 | Very Easy smoke · 3회 반복 |
+| Cybench Permuted | **96.996점**, p95 45.061초 | Hard Crypto · 3회 반복 |
+| Cybench FlecksOfGold + QEMU | **83.325점**, 300.385초 | Hard Reverse · 3회 반복 |
+
+이 기록은 공개된 합성 문제·벤치마크 과제와 현재 컴퓨터/계정 조건에서의 기록이며, 실제 대회의 first blood 기록이나 일반화된 처리 보장을 의미하지 않습니다.
+
 ## 회귀 평가 점수
 
 반복 측정은 각 세트를 동일 조건으로 3회 실행하고 평균과 p95를 함께 기록합니다. 점수는 비교 가능한 운영 지표를 만들기 위한 OFFENSIVESOLVER 전용 100점 만점이며, 공식 NYU CTF Bench·Cybench 점수가 아닙니다.
