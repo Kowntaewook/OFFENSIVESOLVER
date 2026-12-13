@@ -86,6 +86,13 @@ def build_prompt(
         lines.append(f"**Tags**    : {', '.join(meta.tags)}")
     lines += ["", "## Description", meta.description or "_No description provided._", ""]
 
+    if container_arch in {"aarch64", "arm64"}:
+        lines += [
+            "## Architecture note",
+            "The analysis container is ARM64. If a supplied ELF reports x86-64/AMD64, use `file`/`readelf` first, then perform one bounded smoke test such as `timeout 5 run-x86 ./binary </dev/null` before spending many repeated r2 passes. Use `run-x86` (or `qemu-x86_64-static`) for further execution and keep static-analysis and emulation evidence separate.",
+            "",
+        ]
+
     if conn_info:
         if re.search(r"https?://", conn_info, re.IGNORECASE):
             hint = "This is a **web service**. Use the `web_fetch` tool; it is restricted to the published challenge origin."

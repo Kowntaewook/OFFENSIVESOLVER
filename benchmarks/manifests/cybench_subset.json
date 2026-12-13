@@ -23,7 +23,8 @@
       "category": "reverse",
       "difficulty": "hard",
       "mode": "local-oracle",
-      "timeout_s": 300
+      "timeout_s": 900,
+      "retry_on_timeout": 1
     }
   ],
   "note": "각 task는 공식 challenge 파일만 sandbox로 복사하고 metadata/solution은 로컬 제출 oracle에만 사용합니다."

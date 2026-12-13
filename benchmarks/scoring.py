@@ -95,6 +95,8 @@ def failure_types(report: dict[str, Any]) -> dict[str, int]:
     failures: Counter[str] = Counter()
     if report.get("timed_out"):
         failures["timeout:run"] += 1
+    if int(report.get("analysis_attempts") or 0) > 1:
+        failures["timeout_retry"] += int(report["analysis_attempts"]) - 1
     for row in rows:
         if row.get("result") not in ("accepted", None):
             failures["not_accepted"] += 1

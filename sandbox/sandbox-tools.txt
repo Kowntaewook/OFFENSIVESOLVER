@@ -23,6 +23,9 @@ gdb                GNU debugger. gdb binary, then run, break, info, x/...
 ltrace             Library call tracer. ltrace ./binary
 strace             System call tracer. strace ./binary
 radare2            Reverse engineering. r2 binary, then aaa; pdf @main; afl
+qemu-x86_64-static Cross-architecture execution for supplied x86-64 ELF files on ARM64.
+qemu-aarch64-static Cross-architecture execution for supplied ARM64 ELF files on x86-64.
+run-x86            Convenience wrapper: run-x86 ./binary [args...] invokes qemu-x86_64-static.
 
 == STEGANOGRAPHY ==
 steghide           Embed/extract in JPEG/BMP/WAV. steghide extract -sf file.jpg
@@ -101,8 +104,8 @@ keras              Keras deep learning. import keras — model loading, inferenc
 PyJWT              JWT encode/decode. import jwt; jwt.encode(payload, key, algorithm='HS256')
 
 == NOTES ==
-- Sandbox runs ARM64. Do NOT execute x86/x86-64 binaries locally.
-  Use Ghidra tools for RE, and interact with remote services for dynamic analysis.
+- Sandbox runs ARM64. For x86/x86-64 binaries, use qemu-x86_64-static after
+  confirming the format with file/readelf; keep emulation evidence separate.
 - Need a package not listed? Run `pip install <pkg>` or `uv pip install <pkg>`.
 - Distfiles are at /challenge/distfiles/ (read-only)
 - Write generated/repaired files to /challenge/workspace/ (writable)

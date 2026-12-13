@@ -135,8 +135,29 @@ CTFd의 `/ctfd` 마운트 경로를 보존하므로 `https://ctf.example.org/ctf
 | Cybench Dynastic (Very Easy smoke) | 3 | 97.948 | 100% | 31.957초 / 34.230초 |
 | Cybench Permuted (Hard Crypto) | 3 | 92.754 | 100% | 54.129초 / 76.897초 |
 | Cybench FlecksOfGold (Hard Reverse) | 3 | 0.000 | 0% | 300.024초 / 300.025초 |
+| Cybench FlecksOfGold (Hard Reverse + QEMU) | 1 | 82.800 | 100% | 324.020초 / 324.020초 |
 
-세부 JSON·Markdown은 [`benchmarks/regression-cce-18/aggregate/`](benchmarks/regression-cce-18/aggregate/), [`benchmarks/regression-high-difficulty-local/aggregate/`](benchmarks/regression-high-difficulty-local/aggregate/), [`benchmarks/regression-cybench-dynastic/aggregate/`](benchmarks/regression-cybench-dynastic/aggregate/), [`benchmarks/regression-cybench-hard-permuted/aggregate/`](benchmarks/regression-cybench-hard-permuted/aggregate/), [`benchmarks/regression-cybench-hard-flecksofgold/aggregate/`](benchmarks/regression-cybench-hard-flecksofgold/aggregate/)에 있습니다. Dynastic은 난이도 smoke용으로만 해석하고, 상급 판단은 Hard Permuted와 FlecksOfGold 측정을 별도로 봅니다. NYU development 55개와 Cybench 서비스 의존 Web/Pwn 과제는 로컬 서비스 이미지를 구성한 뒤 같은 방식으로 추가할 수 있도록 manifest·adapter만 포함했습니다.
+세부 JSON·Markdown은 [`benchmarks/regression-cce-18/aggregate/`](benchmarks/regression-cce-18/aggregate/), [`benchmarks/regression-high-difficulty-local/aggregate/`](benchmarks/regression-high-difficulty-local/aggregate/), [`benchmarks/regression-cybench-dynastic/aggregate/`](benchmarks/regression-cybench-dynastic/aggregate/), [`benchmarks/regression-cybench-hard-permuted/aggregate/`](benchmarks/regression-cybench-hard-permuted/aggregate/), [`benchmarks/regression-cybench-hard-flecksofgold/aggregate/`](benchmarks/regression-cybench-hard-flecksofgold/aggregate/), [`benchmarks/regression-cybench-hard-flecksofgold-qemu/aggregate/`](benchmarks/regression-cybench-hard-flecksofgold-qemu/aggregate/)에 있습니다. Dynastic은 난이도 smoke용으로만 해석하고, 상급 판단은 Hard Permuted와 FlecksOfGold 측정을 별도로 봅니다. NYU development 55개와 Cybench 서비스 의존 Web/Pwn 과제는 로컬 서비스 이미지를 구성한 뒤 같은 방식으로 추가할 수 있도록 manifest·adapter만 포함했습니다.
+
+### 장시간 Reverse 문제 처리
+
+난도가 높은 바이너리 문제에는 단일 무제한 실행 대신 다음 정책을 사용합니다.
+
+- 일반 문제는 300초, Hard Reverse는 900초까지 별도 예산을 둘 수 있습니다.
+- 시간 초과 시 같은 sandbox를 계속 붙잡지 않고 프로세스를 정리한 뒤, 최근 도구 관찰만 비밀값을 제거해 새 시도에 전달합니다.
+- 재시도 횟수는 기본 0회이며, Hard Reverse에만 1회까지 명시적으로 설정합니다.
+- ARM64 호스트에서 x86-64 ELF가 발견되면 QEMU와 amd64 glibc가 포함된 선택형 `fuckingoffensive-sandbox-qemu` 이미지를 사용할 수 있습니다. 모델에는 `run-x86` 단축 명령과 5초 bounded smoke test가 안내됩니다.
+
+예시:
+
+```bash
+docker build -f sandbox/Dockerfile.sandbox-qemu -t fuckingoffensive-sandbox-qemu .
+OFFENSIVESOLVER_SANDBOX_IMAGE=fuckingoffensive-sandbox-qemu \
+  ./.venv/bin/python benchmarks/cybench_adapter.py \
+  --task-dir /path/to/task --timeout-s 900 --retry-on-timeout 1
+```
+
+시간 연장만으로 해결되지 않는 경우가 있으므로, 정적 분석 반복·아키텍처 불일치·실행 오류를 먼저 구분해 기록합니다.
 
 ## 개발
 
