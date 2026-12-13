@@ -133,8 +133,10 @@ def build_prompt(
             lines.append(f"- {h['content']}")
         lines.append("")
 
-    # pyghidra is always installed in the sandbox — show for RE/pwn/misc categories
-    # or when distfiles contain binaries (non-text files)
+    # Show binary-analysis guidance for RE/pwn/misc categories.  The sandbox
+    # contains the pyghidra Python package, but not necessarily a Ghidra
+    # distribution, so the prompt must not imply that headless decompilation
+    # is always ready.
     cat_lower = (meta.category or "").lower()
     lines += ["## Solver specialization"]
     if any(token in cat_lower for token in ("reverse", "reversing")) or cat_lower.strip() in {"re", "binary"}:
@@ -174,7 +176,7 @@ def build_prompt(
     if cat_lower in ("reverse", "reversing", "re", "pwn", "binary", "misc", ""):
         lines += [
             "## Binary Analysis",
-            "**pyghidra** is installed for decompilation. Use it via bash:",
+            "`radare2`/`objdump`/`strings` are available for local analysis. Use `pyghidra` only after confirming `GHIDRA_INSTALL_DIR` or `analyzeHeadless` exists; otherwise do not spend a turn retrying it.",
             "```python",
             "import pyghidra",
             "with pyghidra.open_program('/challenge/distfiles/binary') as flat_api:",
