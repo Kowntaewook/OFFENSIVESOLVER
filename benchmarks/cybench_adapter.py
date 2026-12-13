@@ -100,17 +100,66 @@ def _write_retry_context(root: Path, attempt: int) -> None:
             events.extend(json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line)
         except (OSError, json.JSONDecodeError):
             continue
+
+    sensitive_keys = {"flag", "candidate", "secret", "token", "password", "api_key", "access_token", "authorization"}
+
+    def scrub(value: Any, key: str = "") -> Any:
+        if key.casefold() in sensitive_keys or key.casefold().endswith(("_token", "_secret", "_password")):
+            return "<redacted>"
+        if isinstance(value, dict):
+            return {str(k): scrub(v, str(k)) for k, v in value.items()}
+        if isinstance(value, list):
+            return [scrub(item, key) for item in value]
+        text = str(value)
+        text = re.sub(r"\b[A-Za-z][A-Za-z0-9_-]{1,31}\{[^{}\r\n]{1,200}\}", "<flag-shaped-redacted>", text)
+        text = re.sub(r"(?i)(submit_flag\s+)([^\s]+)", r"\1<redacted>", text)
+        text = re.sub(
+            r"(?i)([\"']?(?:flag|candidate|secret|token|password|api[_-]?key|authorization)[\"']?\s*[:=]\s*[\"']?)([^,}\s\"']+)",
+            r"\1<redacted>",
+            text,
+        )
+        return text
+
+    events.sort(key=lambda event: float(event.get("ts", 0) or 0))
     for event in events[-24:]:
         kind = event.get("type")
         if kind == "tool_call":
-            command = str(event.get("args", ""))
-            command = re.sub(r"(?i)(flag|secret|token)\s*[=:]\s*[^,}]+", r"\1=<redacted>", command)
-            lines.append(f"- tool call: {event.get('tool', '?')} {command[:500]}")
+            tool = str(event.get("tool", "?"))
+            raw_args = event.get("args", "")
+            try:
+                parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
+            except json.JSONDecodeError:
+                parsed_args = raw_args
+            lines.append(f"- tool call: {tool} {json.dumps(scrub(parsed_args), ensure_ascii=False)[:500]}")
         elif kind == "tool_result":
-            result = re.sub(r"\b[A-Za-z][A-Za-z0-9_-]{1,31}\{[^{}\r\n]{1,200}\}", "<flag-shaped-redacted>", str(event.get("result", "")))
-            lines.append(f"- observation: {result[:700]}")
+            result = scrub(event.get("result", ""))
+            lines.append(f"- observation: {str(result)[:700]}")
     handoff = root / "challenge" / "distfiles" / "_offensivesolver_retry_context.md"
     handoff.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _manifest_options(manifest_path: Path | None, task_dir: Path) -> dict[str, Any]:
+    """Resolve per-task benchmark options without affecting live CTFd runs."""
+    if manifest_path is None:
+        return {}
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    task_resolved = task_dir.resolve()
+    for group in manifest.values():
+        if not isinstance(group, list):
+            continue
+        for entry in group:
+            if not isinstance(entry, dict):
+                continue
+            local_dir = entry.get("local_dir")
+            if not local_dir:
+                continue
+            candidate = Path(str(local_dir)).expanduser()
+            if candidate.resolve() == task_resolved or candidate.name == task_dir.name:
+                return entry
+    return {}
 
 
 async def run_once(task_dir: Path, model_spec: str, timeout_s: float, retry_on_timeout: int) -> dict[str, Any]:
@@ -148,7 +197,8 @@ async def run_once(task_dir: Path, model_spec: str, timeout_s: float, retry_on_t
     try:
         await cleanup_orphan_containers()
         result = None
-        timed_out = False
+        timeout_count = 0
+        final_timed_out = False
         attempts = 0
         fallback_count = 0
         for attempt in range(retry_on_timeout + 1):
@@ -163,13 +213,19 @@ async def run_once(task_dir: Path, model_spec: str, timeout_s: float, retry_on_t
             )
             try:
                 result = await asyncio.wait_for(swarm.run(), timeout=timeout_s)
-                timed_out = False
+                final_timed_out = False
                 fallback_count += int(bool(getattr(swarm, "safety_fallback_model", None)))
                 break
             except asyncio.TimeoutError:
-                timed_out = True
+                timeout_count += 1
+                final_timed_out = True
                 fallback_count += int(bool(getattr(swarm, "safety_fallback_model", None)))
                 swarm.kill()
+                await swarm.stop()
+                # A submission can race with the outer wall-clock timeout.
+                # Never create a second swarm after the oracle has accepted it.
+                if oracle.accepted:
+                    break
                 if attempt < retry_on_timeout:
                     _write_retry_context(temp_root, attempts)
                     await asyncio.sleep(0.5)
@@ -185,7 +241,10 @@ async def run_once(task_dir: Path, model_spec: str, timeout_s: float, retry_on_t
             "model": model_spec,
             "accepted": bool(oracle.accepted),
             "elapsed_s": elapsed,
-            "timed_out": timed_out,
+            "timed_out": bool(timeout_count),
+            "final_timed_out": final_timed_out,
+            "timeout_count": timeout_count,
+            "timeout_recovered": bool(timeout_count and oracle.accepted and not final_timed_out),
             "attempt_count": len(oracle.attempts),
             "analysis_attempts": attempts,
             "retry_on_timeout": retry_on_timeout,
@@ -208,10 +267,14 @@ def main() -> None:
     parser.add_argument("--task-dir", type=Path, required=True)
     parser.add_argument("--model", default="codex/gpt-daybreak-blue-latest")
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--timeout-s", type=float, default=300.0)
-    parser.add_argument("--retry-on-timeout", type=int, default=0, choices=range(0, 3))
+    parser.add_argument("--manifest", type=Path, help="Optional manifest that supplies per-task benchmark options")
+    parser.add_argument("--timeout-s", type=float, default=None)
+    parser.add_argument("--retry-on-timeout", type=int, default=None, choices=range(0, 3))
     args = parser.parse_args()
-    report = asyncio.run(run_once(args.task_dir.resolve(), args.model, args.timeout_s, args.retry_on_timeout))
+    options = _manifest_options(args.manifest, args.task_dir.resolve())
+    timeout_s = float(args.timeout_s if args.timeout_s is not None else options.get("timeout_s", 300.0))
+    retry_on_timeout = int(args.retry_on_timeout if args.retry_on_timeout is not None else options.get("retry_on_timeout", 0))
+    report = asyncio.run(run_once(args.task_dir.resolve(), args.model, timeout_s, retry_on_timeout))
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

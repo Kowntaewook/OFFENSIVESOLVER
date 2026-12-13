@@ -61,6 +61,7 @@ class ConfigInput(BaseModel):
     models: list[str] | None = None
     poll_interval_s: float | None = Field(default=None, ge=1, le=10)
     max_concurrent_challenges: StrictInt | None = Field(default=None, ge=1, le=48)
+    sandbox_image: str | None = None
     auto_submit: bool | None = None
     coordinator_model: str | None = None
     cyber_access_program: str | None = None
@@ -77,6 +78,13 @@ class SubmitInput(BaseModel):
 class BumpInput(BaseModel):
     model_spec: str
     insights: str = Field(min_length=1, max_length=4000)
+
+
+def _validated_sandbox_image(value: Any) -> str:
+    image = str(value).strip()
+    if not image or len(image) > 128 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]*", image):
+        raise HTTPException(400, "Sandbox image must be a local Docker image name without whitespace or shell characters.")
+    return image
 
 
 class Runtime:
@@ -154,6 +162,7 @@ class Runtime:
             "models": self.config.get("models", ["codex/gpt-6.1-terra", "codex/gpt-6-luna"]),
             "poll_interval_s": self.config.get("poll_interval_s", 1.5),
             "max_concurrent_challenges": self._max_concurrent_challenges(),
+            "sandbox_image": self.config.get("sandbox_image", "fuckingoffensive-sandbox"),
             "auto_submit": bool(self.config.get("auto_submit", True)),
             "has_ctfd_token": bool(self.config.get("ctfd_token")),
             "has_ctfd_login": bool(self.config.get("ctfd_user") and self.config.get("ctfd_pass")),
@@ -191,6 +200,8 @@ class Runtime:
             for task in self.deps.swarm_tasks.values():
                 task.cancel()
             await asyncio.gather(*self.deps.swarm_tasks.values(), return_exceptions=True)
+            for swarm in self.deps.swarms.values():
+                await swarm.stop()
         if self.ctfd:
             await self.ctfd.close()
         self.pending.clear()
@@ -475,6 +486,8 @@ async def set_config(payload: ConfigInput) -> dict[str, Any]:
     incoming = payload.model_dump(exclude_unset=True, exclude_none=True)
     if "cyber_access_program" in incoming and incoming["cyber_access_program"] not in {"standard", "daybreakBlue"}:
         raise HTTPException(400, "Choose Standard or Daybreak Blue for ChatGPT Codex requests.")
+    if "sandbox_image" in incoming:
+        incoming["sandbox_image"] = _validated_sandbox_image(incoming["sandbox_image"])
     if incoming.get("ctfd_url"):
         incoming["ctfd_url"] = normalize_ctfd_url(incoming["ctfd_url"])
         parsed = urlparse(incoming["ctfd_url"])
@@ -583,6 +596,8 @@ async def connect_ctfd(payload: ConfigInput) -> dict[str, Any]:
         raise HTTPException(409, "Stop the watcher before changing its CTFd connection.")
     incoming = payload.model_dump(exclude_unset=True, exclude_none=True)
     candidate = runtime.config | incoming
+    if "sandbox_image" in candidate:
+        candidate["sandbox_image"] = _validated_sandbox_image(candidate["sandbox_image"])
     auth_mode = candidate.get("ctfd_auth_mode", runtime.public_config()["ctfd_auth_mode"])
     candidate["ctfd_auth_mode"] = auth_mode
     if auth_mode == "token":

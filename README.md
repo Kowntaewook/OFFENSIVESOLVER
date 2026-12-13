@@ -143,9 +143,10 @@ CTFd의 `/ctfd` 마운트 경로를 보존하므로 `https://ctf.example.org/ctf
 
 난도가 높은 바이너리 문제에는 단일 무제한 실행 대신 다음 정책을 사용합니다.
 
-- 일반 문제는 300초, Hard Reverse는 900초까지 별도 예산을 둘 수 있습니다.
-- 시간 초과 시 같은 sandbox를 계속 붙잡지 않고 프로세스를 정리한 뒤, 최근 도구 관찰만 비밀값을 제거해 새 시도에 전달합니다.
-- 재시도 횟수는 기본 0회이며, Hard Reverse에만 1회까지 명시적으로 설정합니다.
+- 아래 300초/900초는 **Cybench benchmark adapter의 회귀 측정 예산**입니다. 실제 CTFd 감시 런타임에 이 값을 전역으로 강제하지 않습니다.
+- 실제 CTFd 런타임은 문제별 solver가 계속 실행되고, 모델 turn·도구 호출·재시도 상태를 각 문제 안에서 관리합니다. 필요하면 문제별 운영 프로필을 별도로 도입해야 하며, 대회 전체에 Hard Reverse 시간을 일괄 적용하지 않습니다.
+- benchmark adapter에서 시간 초과가 발생하면 같은 sandbox를 계속 붙잡지 않고 프로세스를 정리한 뒤, 최근 도구 관찰만 비밀값을 제거해 새 시도에 전달합니다.
+- benchmark adapter의 재시도 횟수는 기본 0회이며, 해당 manifest의 Hard Reverse 항목에만 1회로 설정합니다. 실제 CTFd 런타임에는 이 manifest가 적용되지 않습니다.
 - ARM64 호스트에서 x86-64 ELF가 발견되면 QEMU와 amd64 glibc가 포함된 선택형 `fuckingoffensive-sandbox-qemu` 이미지를 사용할 수 있습니다. 모델에는 `run-x86` 단축 명령과 5초 bounded smoke test가 안내됩니다.
 
 예시:
@@ -154,7 +155,7 @@ CTFd의 `/ctfd` 마운트 경로를 보존하므로 `https://ctf.example.org/ctf
 docker build -f sandbox/Dockerfile.sandbox-qemu -t fuckingoffensive-sandbox-qemu .
 OFFENSIVESOLVER_SANDBOX_IMAGE=fuckingoffensive-sandbox-qemu \
   ./.venv/bin/python benchmarks/cybench_adapter.py \
-  --task-dir /path/to/task --timeout-s 900 --retry-on-timeout 1
+  --task-dir /path/to/task --manifest benchmarks/manifests/cybench_subset.json
 ```
 
 시간 연장만으로 해결되지 않는 경우가 있으므로, 정적 분석 반복·아키텍처 불일치·실행 오류를 먼저 구분해 기록합니다.

@@ -25,6 +25,7 @@ type ProviderConfig = {
   models: string[];
   poll_interval_s: number;
   max_concurrent_challenges: number;
+  sandbox_image: string;
   auto_submit: boolean;
   has_ctfd_token: boolean;
   has_ctfd_login: boolean;
@@ -70,14 +71,14 @@ type PageName = "Overview" | "Challenges" | "Agents" | "Providers" | "Activity";
 type ProviderForm = {
   ctfd_url: string; ctfd_auth_mode: "token" | "login"; ctfd_token: string; ctfd_user: string; ctfd_pass: string;
   openai_api_key: string; openai_base_url: string; ollama_base_url: string; ollama_api_key: string;
-  models: string; poll_interval_s: string; max_concurrent_challenges: string;
+  models: string; poll_interval_s: string; max_concurrent_challenges: string; sandbox_image: string;
   auto_submit: boolean; coordinator_model: string; cyber_access_program: "standard" | "daybreakBlue";
 };
 type ModelOption = { spec: string; provider: string; model: string; name: string; description?: string; default?: boolean; vision?: boolean };
 
 const EMPTY_CONFIG: ProviderConfig = {
   ctfd_url: "", ctfd_auth_mode: "login", models: ["codex/gpt-6.1-terra", "codex/gpt-6-luna"], poll_interval_s: 1.5,
-  max_concurrent_challenges: 8, auto_submit: true, has_ctfd_token: false,
+  max_concurrent_challenges: 8, sandbox_image: "fuckingoffensive-sandbox", auto_submit: true, has_ctfd_token: false,
   has_ctfd_login: false, has_openai_key: false, openai_base_url: "https://api.openai.com/v1",
   ollama_base_url: "http://127.0.0.1:11434/v1", has_ollama_key: false, coordinator_model: "",
   chatgpt_connected: false, chatgpt_email: "", chatgpt_plan_usage_enabled: false, cyber_access_program: "daybreakBlue",
@@ -134,7 +135,7 @@ export default function Home() {
     ctfd_url: "", ctfd_auth_mode: "login", ctfd_token: "", ctfd_user: "", ctfd_pass: "", openai_api_key: "",
     openai_base_url: "https://api.openai.com/v1", ollama_base_url: "http://127.0.0.1:11434/v1",
     ollama_api_key: "ollama", models: "codex/gpt-6.1-terra\ncodex/gpt-6-luna",
-    poll_interval_s: "1.5", max_concurrent_challenges: "8", auto_submit: true,
+    poll_interval_s: "1.5", max_concurrent_challenges: "8", sandbox_image: "fuckingoffensive-sandbox", auto_submit: true,
     coordinator_model: "", cyber_access_program: "daybreakBlue",
   });
   const [traceTarget, setTraceTarget] = React.useState<{ challenge: string; model: string } | null>(null);
@@ -164,6 +165,7 @@ export default function Home() {
           models: data.config.models.join("\n"),
           poll_interval_s: String(data.config.poll_interval_s),
           max_concurrent_challenges: String(data.config.max_concurrent_challenges),
+          sandbox_image: data.config.sandbox_image || "fuckingoffensive-sandbox",
           auto_submit: data.config.auto_submit,
           coordinator_model: data.config.coordinator_model || "",
           cyber_access_program: data.config.cyber_access_program || "daybreakBlue",
@@ -282,6 +284,7 @@ export default function Home() {
       models: form.models.split(/\r?\n/).map((model) => model.trim()).filter(Boolean),
       poll_interval_s: Number(form.poll_interval_s),
       max_concurrent_challenges: Number(form.max_concurrent_challenges),
+      sandbox_image: form.sandbox_image.trim(),
       auto_submit: form.auto_submit,
       coordinator_model: form.coordinator_model.trim(),
       cyber_access_program: form.cyber_access_program,
@@ -700,6 +703,7 @@ function ProviderView({ form, setForm, config, busy, modelCatalog, modelCatalogE
             <div className="grid gap-3 border-t border-[#2d2b2f] pt-3 md:grid-cols-2">
               <Field label="동시 풀이 작업 수"><Input type="number" min="1" max="48" value={form.max_concurrent_challenges} onChange={(event) => patch("max_concurrent_challenges", event.target.value)} className="field-input" /><p className="mt-1.5 text-[10px] leading-relaxed text-[#8f8b92]">최대 48개 · 문제마다 선택한 모델 수만큼 샌드박스가 실행됩니다.</p></Field>
               <Field label="CTFd 확인 간격"><div className="relative"><Input type="number" min="1" max="10" step="0.5" value={form.poll_interval_s} onChange={(event) => patch("poll_interval_s", event.target.value)} className="field-input pr-10" /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-[#8f8b92]">초</span></div></Field>
+              <Field label="샌드박스 이미지" hint="x86-64 문제를 ARM64에서 실행하려면 QEMU 오버레이를 먼저 빌드하세요."><select value={form.sandbox_image} onChange={(event) => patch("sandbox_image", event.target.value)} className="field-input"><option value="fuckingoffensive-sandbox">기본 이미지</option><option value="fuckingoffensive-sandbox-qemu">QEMU 호환 이미지</option></select></Field>
               <Field label="ChatGPT 사이버 프로필"><select value={form.cyber_access_program} onChange={(event) => patch("cyber_access_program", event.target.value as ProviderForm["cyber_access_program"])} className="field-input"><option value="standard">표준</option><option value="daybreakBlue">Daybreak Blue</option></select><p className="mt-1.5 text-[10px] leading-relaxed text-[#8f8b92]">계정에 승인된 접근 프로필을 각 모델 요청에 지정합니다.</p></Field>
               <Field label="AI 코디네이터 모델"><select value={form.coordinator_model} onChange={(event) => patch("coordinator_model", event.target.value)} className="field-input"><option value="">사용 안 함</option>{form.coordinator_model && !options.some((option) => option.model === form.coordinator_model) && <option value={form.coordinator_model}>{form.coordinator_model} · 저장됨</option>}{options.filter((option) => option.provider === "codex").map((option) => <option key={option.spec} value={option.model}>{option.name}</option>)}</select></Field>
               <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-[#393236] bg-[#201b1e] p-3"><input type="checkbox" checked={form.auto_submit} onChange={(event) => patch("auto_submit", event.target.checked)} className="accent-[#d9363d]" /><span className="text-[10px] font-semibold text-[#e6dfe3]">후보 플래그 자동 제출</span></label>

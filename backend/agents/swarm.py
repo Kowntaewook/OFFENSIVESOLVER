@@ -76,6 +76,7 @@ class ChallengeSwarm:
     _submitted_flags: set[str] = field(default_factory=set)  # dedup exact flags
     _last_submit_time: dict[str, float] = field(default_factory=dict)  # per-model last submit timestamp
     message_bus: ChallengeMessageBus = field(default_factory=ChallengeMessageBus)
+    _active_tasks: set[asyncio.Task] = field(default_factory=set, init=False, repr=False)
 
     def _create_solver(self, model_spec: str):
         """Create the right solver type based on provider.
@@ -352,6 +353,7 @@ class ChallengeSwarm:
             asyncio.create_task(self._run_solver(spec), name=f"solver-{spec}")
             for spec in self.model_specs
         ]
+        self._active_tasks = set(tasks)
         fallback_started = False
         deferred_fallback_source: str | None = None
 
@@ -426,20 +428,45 @@ class ChallengeSwarm:
                     ))
 
                 tasks = list(pending) + fallback_tasks
+                self._active_tasks = set(tasks)
 
             self.cancel_event.set()
             return self.winner
         except Exception as e:
             logger.error(f"[{self.meta.name}] Swarm error: {e}", exc_info=True)
             self.cancel_event.set()
-            for t in tasks:
-                t.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
             return None
+        finally:
+            # ``asyncio.wait_for`` cancels this coroutine on a benchmark
+            # timeout, but tasks created above are independent tasks and are
+            # not automatically cancelled with it.  Always reap them so a
+            # retry cannot leave Codex processes or Docker sandboxes behind.
+            active = list(self._active_tasks)
+            for task in active:
+                if not task.done():
+                    task.cancel()
+            if active:
+                await asyncio.gather(*active, return_exceptions=True)
+            self._active_tasks.clear()
 
     def kill(self) -> None:
         """Cancel all agents for this challenge."""
         self.cancel_event.set()
+        for task in self._active_tasks:
+            if not task.done():
+                task.cancel()
+
+    async def stop(self) -> None:
+        """Cancel and reap all active solver tasks.
+
+        This is idempotent and is used by timeout/retry callers after the
+        outer swarm coroutine has been cancelled.
+        """
+        self.kill()
+        active = list(self._active_tasks)
+        if active:
+            await asyncio.gather(*active, return_exceptions=True)
+        self._active_tasks.clear()
 
     def get_status(self) -> dict:
         """Get per-agent progress and findings."""

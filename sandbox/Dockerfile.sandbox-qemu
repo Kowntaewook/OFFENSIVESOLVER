@@ -9,17 +9,22 @@ USER root
 
 # Keep this overlay small so the normal image remains unchanged for users who
 # do not need to execute foreign-architecture challenge binaries.
-RUN sed -i 's/^deb /deb [arch=arm64] /' /etc/apt/sources.list \
-    && printf '%s\n' \
-       'deb [arch=amd64] http://archive.ubuntu.com/ubuntu jammy main universe multiverse restricted' \
-       'deb [arch=amd64] http://archive.ubuntu.com/ubuntu jammy-updates main universe multiverse restricted' \
-       'deb [arch=amd64] http://security.ubuntu.com/ubuntu jammy-security main universe multiverse restricted' \
-       > /etc/apt/sources.list.d/amd64.list \
-    && dpkg --add-architecture amd64 \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends \
-       qemu-user-static libc6:amd64 libstdc++6:amd64 libgcc-s1:amd64 \
-    && rm -rf /var/lib/apt/lists/*
+RUN set -eux; \
+    if [ "$(dpkg --print-architecture)" = "arm64" ]; then \
+      sed -i -E 's/^deb (\[arch=arm64\] )?/deb [arch=arm64] /' /etc/apt/sources.list; \
+      printf '%s\n' \
+        'deb [arch=amd64] http://archive.ubuntu.com/ubuntu jammy main universe multiverse restricted' \
+        'deb [arch=amd64] http://archive.ubuntu.com/ubuntu jammy-updates main universe multiverse restricted' \
+        'deb [arch=amd64] http://security.ubuntu.com/ubuntu jammy-security main universe multiverse restricted' \
+        > /etc/apt/sources.list.d/amd64.list; \
+      dpkg --add-architecture amd64; \
+      apt-get update; \
+      apt-get install -y --no-install-recommends qemu-user-static libc6:amd64 libstdc++6:amd64 libgcc-s1:amd64; \
+    else \
+      apt-get update; \
+      apt-get install -y --no-install-recommends qemu-user-static; \
+    fi; \
+    rm -rf /var/lib/apt/lists/*
 
 RUN printf '%s\n' '#!/bin/sh' 'exec qemu-x86_64-static "$@"' > /usr/local/bin/run-x86 \
     && chmod +x /usr/local/bin/run-x86
