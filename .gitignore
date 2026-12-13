@@ -14,3 +14,9 @@ logs/
 .DS_Store
 .impeccable/
 benchmarks/**/writeups/
+# Local benchmark runs can contain traces, challenge copies, and temporary
+# solver artifacts. Curated REPORT.md/report.json snapshots are committed
+# explicitly when needed.
+benchmarks/local-e2e-*/
+benchmarks/latest-*/
+benchmarks/regression-*/stdout-*
