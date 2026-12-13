@@ -148,13 +148,22 @@ CTFd의 `/ctfd` 마운트 경로를 보존하므로 `https://ctf.example.org/ctf
 - 실제 CTFd 런타임은 문제별 solver가 계속 실행되고, 모델 turn·도구 호출·재시도 상태를 각 문제 안에서 관리합니다. 필요하면 문제별 운영 프로필을 별도로 도입해야 하며, 대회 전체에 Hard Reverse 시간을 일괄 적용하지 않습니다.
 - benchmark adapter에서 시간 초과가 발생하면 같은 sandbox를 계속 붙잡지 않고 프로세스를 정리한 뒤, 최근 도구 관찰만 비밀값을 제거해 새 시도에 전달합니다.
 - benchmark adapter의 재시도 횟수는 기본 0회이며, 해당 manifest의 Hard Reverse 항목에만 1회로 설정합니다. 실제 CTFd 런타임에는 이 manifest가 적용되지 않습니다.
-- ARM64 호스트에서 x86-64 ELF가 발견되면 QEMU와 amd64 glibc가 포함된 선택형 `fuckingoffensive-sandbox-qemu` 이미지를 사용할 수 있습니다. 모델에는 `run-x86` 단축 명령과 5초 bounded smoke test가 안내됩니다.
+- 샌드박스 선택은 기본적으로 `auto`입니다. Reverse/Pwn 또는 바이너리 파일이 감지되면 Ghidra 이미지가 우선 선택되고, ARM64 호스트에서 x86-64 ELF가 감지되면 Ghidra+QEMU 이미지가 선택됩니다. 필요한 이미지가 준비되지 않은 경우 가능한 더 단순한 로컬 이미지로 명시적으로 내려가며, 선택 결과와 사유를 solver trace에 기록합니다. 수동으로 `fuckingoffensive-sandbox`, `fuckingoffensive-sandbox-ghidra`, `fuckingoffensive-sandbox-qemu`, `fuckingoffensive-sandbox-ghidra-qemu` 중 하나를 고정할 수도 있습니다.
+- ARM64 호스트에서 x86-64 ELF를 실행하려면 Ghidra 이미지의 ARM64 native component와 QEMU/amd64 glibc가 모두 필요합니다. 모델에는 `run-x86` 단축 명령과 5초 bounded smoke test가 안내됩니다.
+- Ghidra headless 분석은 메모리 4GB 프로필을 권장합니다. 자동 선택은 설정된 메모리 한도를 넘겨 강제로 예약하지 않으며, 4GB보다 낮으면 trace와 로그에 경고를 남깁니다.
 
 예시:
 
 ```bash
+docker build -f sandbox/Dockerfile.sandbox-ghidra -t fuckingoffensive-sandbox-ghidra .
 docker build -f sandbox/Dockerfile.sandbox-qemu -t fuckingoffensive-sandbox-qemu .
-OFFENSIVESOLVER_SANDBOX_IMAGE=fuckingoffensive-sandbox-qemu \
+docker build -f sandbox/Dockerfile.sandbox-ghidra-qemu -t fuckingoffensive-sandbox-ghidra-qemu .
+
+# live solver: auto selection (default)
+./.venv/bin/python -m backend.cli --image auto --challenge /path/to/challenge
+
+# benchmark: keep the image explicit for reproducible A/B measurements
+OFFENSIVESOLVER_SANDBOX_IMAGE=fuckingoffensive-sandbox-ghidra-qemu \
   ./.venv/bin/python benchmarks/cybench_adapter.py \
   --task-dir /path/to/task --manifest benchmarks/manifests/cybench_subset.json
 ```

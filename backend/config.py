@@ -31,7 +31,9 @@ class Settings(BaseSettings):
     opencode_zen_api_key: str = ""
 
     # Infra
-    sandbox_image: str = "fuckingoffensive-sandbox"
+    # Auto chooses a locally prepared capability image per challenge.  Explicit
+    # image names remain supported for controlled benchmarks and debugging.
+    sandbox_image: str = "auto"
     max_concurrent_challenges: int = 12
     max_attempts_per_challenge: int = 3
     container_memory_limit: str = "4g"

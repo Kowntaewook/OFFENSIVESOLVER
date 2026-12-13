@@ -8,11 +8,13 @@ import logging
 import shlex
 import tarfile
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 import aiodocker
+
+from backend.sandbox_selection import SandboxSelection, select_sandbox_image
 
 logger = logging.getLogger(__name__)
 
@@ -84,6 +86,9 @@ class DockerSandbox:
     memory_limit: str = "2g"
     network_enabled: bool = False
     workspace_dir: str = ""
+    challenge_category: str = ""
+    requested_image: str = ""
+    selection: SandboxSelection | None = field(default=None, repr=False)
     _container: Any = field(default=None, repr=False)
     _docker: Any = field(default=None, repr=False)
     _lock: asyncio.Lock = field(default_factory=asyncio.Lock)
@@ -112,6 +117,42 @@ class DockerSandbox:
         async with sem:
             self._docker = aiodocker.Docker()
 
+            if not self.requested_image:
+                self.requested_image = self.image
+            if self.image == "auto":
+                try:
+                    info = await self._docker.system.info()
+                    daemon_arch = str(info.get("Architecture", ""))
+                except Exception:
+                    daemon_arch = ""
+                self.selection = await select_sandbox_image(
+                    self._docker,
+                    requested=self.requested_image,
+                    challenge_dir=self.challenge_dir,
+                    category=self.challenge_category,
+                    daemon_arch=daemon_arch,
+                )
+                self.image = self.selection.image
+                logger.info(
+                    "Auto-selected sandbox image=%s requested=%s reason=%s",
+                    self.selection.image,
+                    self.selection.requested,
+                    self.selection.reason,
+                )
+            elif self.selection is None:
+                self.selection = await select_sandbox_image(
+                    self._docker,
+                    requested=self.image,
+                    challenge_dir=self.challenge_dir,
+                    category=self.challenge_category,
+                )
+            try:
+                image_info = await self._docker.images.inspect(self.image)
+                if self.selection:
+                    self.selection = replace(self.selection, image_id=str(image_info.get("Id", "")))
+            except Exception as exc:
+                logger.warning("Could not inspect selected sandbox image %s: %s", self.image, exc)
+
             self.workspace_dir = tempfile.mkdtemp(prefix="ctf-workspace-")
 
             challenge_root = Path(self.challenge_dir).resolve()
@@ -124,11 +165,28 @@ class DockerSandbox:
             if Path(meta_yml).exists():
                 binds.append(f"{meta_yml}:/challenge/metadata.yml:ro")
 
+            env = []
+            if "ghidra" in self.image.lower():
+                # Ghidra and Java preferences must live on writable mounts;
+                # the solver rootfs is intentionally read-only.
+                if self._parse_memory_limit() < 4 * 1024 * 1024 * 1024:
+                    logger.warning(
+                        "Ghidra sandbox %s is configured with %s; 4g is recommended for headless analysis",
+                        self.image,
+                        self.memory_limit,
+                    )
+                env = [
+                    "GHIDRA_INSTALL_DIR=/opt/ghidra",
+                    "HOME=/challenge/workspace",
+                    "JAVA_TOOL_OPTIONS=-Djava.io.tmpdir=/tmp -Duser.home=/challenge/workspace",
+                ]
+
             config = {
                 "Image": self.image,
                 "Cmd": ["sleep", "infinity"],
                 "WorkingDir": "/challenge",
                 "Tty": False,
+                "Env": env,
                 "Labels": {CONTAINER_LABEL: "true"},
                 "HostConfig": {
                     "Binds": binds,
@@ -144,8 +202,39 @@ class DockerSandbox:
                 },
             }
 
-            self._container = await self._docker.containers.create(config)
-            await self._container.start()
+            try:
+                self._container = await self._docker.containers.create(config)
+                await self._container.start()
+            except Exception as exc:
+                # Auto mode may encounter a stale tag or a platform-incompatible
+                # specialised image.  Remove the failed container and retry once
+                # with the base image; manual overrides remain fail-fast.
+                if self.requested_image == "auto" and self.image != "fuckingoffensive-sandbox":
+                    logger.warning(
+                        "Auto-selected sandbox %s failed to start; falling back to base: %s",
+                        self.image,
+                        exc,
+                    )
+                    try:
+                        if self._container:
+                            await self._container.delete(force=True)
+                    except Exception:
+                        pass
+                    self._container = None
+                    self.image = "fuckingoffensive-sandbox"
+                    if self.selection:
+                        self.selection = replace(
+                            self.selection,
+                            image=self.image,
+                            reason=f"specialised image start failed; fell back to {self.image}",
+                            image_id="",
+                        )
+                    config["Image"] = self.image
+                    config["Env"] = []
+                    self._container = await self._docker.containers.create(config)
+                    await self._container.start()
+                else:
+                    raise
             await _track_start()
 
             # create() already returns the container ID. Avoid an extra Docker API

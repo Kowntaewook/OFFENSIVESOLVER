@@ -1,5 +1,7 @@
-# Optional local overlay for cross-architecture reverse-engineering tests.
+# Optional local overlay for cross-architecture execution tests.
 # Build after the base image exists:
+#   docker build -f sandbox/Dockerfile.sandbox \
+#     -t fuckingoffensive-sandbox .
 #   docker build -f sandbox/Dockerfile.sandbox-qemu \
 #     -t fuckingoffensive-sandbox-qemu .
 

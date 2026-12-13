@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 
 from backend.tool_policy import allowed_tool_names, is_interactive_tcp
 from backend.tools.core import do_tcp_batch_exchange
+from backend.sandbox_selection import select_sandbox_image
 
 
 def test_interactive_tcp_policy_requires_metadata_evidence() -> None:
@@ -66,6 +68,101 @@ def test_tcp_batch_exchange_rejects_large_batches() -> None:
             payloads=[str(i) for i in range(17)],
         )
         assert "at most 16" in result
+
+    asyncio.run(scenario())
+
+
+def test_auto_sandbox_selects_ghidra_qemu_for_x86_64_elf_on_arm64(tmp_path: Path) -> None:
+    dist = tmp_path / "distfiles"
+    dist.mkdir()
+    # ELF64 little-endian x86-64: e_ident[4]=2, e_ident[5]=1,
+    # e_machine (offset 18) = EM_X86_64 (62).
+    binary = bytearray(64)
+    binary[:4] = b"\x7fELF"
+    binary[4:6] = b"\x02\x01"
+    binary[18:20] = (62).to_bytes(2, "little")
+    (dist / "chall").write_bytes(binary)
+
+    class Images:
+        async def list(self):
+            return [
+                {"RepoTags": [
+                    "fuckingoffensive-sandbox:latest",
+                    "fuckingoffensive-sandbox-ghidra-qemu:latest",
+                ]}
+            ]
+
+        async def inspect(self, reference):
+            return {"Config": {"Labels": {
+                "org.offensivesolver.capability.ghidra": "true",
+                "org.offensivesolver.capability.qemu": "true",
+            }}}
+
+    class Docker:
+        images = Images()
+
+    async def scenario() -> None:
+        selected = await select_sandbox_image(
+            Docker(), "auto", str(tmp_path), category="Reverse", daemon_arch="aarch64"
+        )
+        assert selected.image == "fuckingoffensive-sandbox-ghidra-qemu"
+        assert selected.needs_ghidra is True
+        assert selected.needs_qemu is True
+        assert selected.binary_architectures == ("x86_64",)
+
+    asyncio.run(scenario())
+
+
+def test_auto_sandbox_falls_back_without_capability_image(tmp_path: Path) -> None:
+    dist = tmp_path / "distfiles"
+    dist.mkdir()
+    (dist / "readme.txt").write_text("reverse challenge")
+
+    class Images:
+        async def list(self):
+            return [{"RepoTags": ["fuckingoffensive-sandbox:latest"]}]
+
+    class Docker:
+        images = Images()
+
+    async def scenario() -> None:
+        selected = await select_sandbox_image(
+            Docker(), "auto", str(tmp_path), category="Reverse", daemon_arch="arm64"
+        )
+        assert selected.image == "fuckingoffensive-sandbox"
+        assert "unavailable: Ghidra" in selected.reason
+
+    asyncio.run(scenario())
+
+
+def test_auto_uses_ghidra_for_foreign_elf_when_qemu_is_inherited(tmp_path: Path) -> None:
+    dist = tmp_path / "distfiles"
+    dist.mkdir()
+    binary = bytearray(64)
+    binary[:4] = b"\x7fELF"
+    binary[4:6] = b"\x02\x01"
+    binary[18:20] = (62).to_bytes(2, "little")
+    (dist / "chall").write_bytes(binary)
+
+    class Images:
+        async def list(self):
+            return [{"RepoTags": [
+                "fuckingoffensive-sandbox:latest",
+                "fuckingoffensive-sandbox-ghidra:latest",
+            ]}]
+
+        async def inspect(self, reference):
+            return {"Config": {"Labels": {"org.offensivesolver.capability.ghidra": "true"}}}
+
+    class Docker:
+        images = Images()
+
+    async def scenario() -> None:
+        selected = await select_sandbox_image(
+            Docker(), "auto", str(tmp_path), category="Reverse", daemon_arch="arm64"
+        )
+        assert selected.image == "fuckingoffensive-sandbox-ghidra"
+        assert "validated Ghidra" in selected.reason
 
     asyncio.run(scenario())
 

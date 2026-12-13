@@ -165,10 +165,11 @@ class Solver:
         self._owns_sandbox = owns_sandbox if owns_sandbox is not None else (sandbox is None)
 
         self.sandbox = sandbox or DockerSandbox(
-            image=getattr(settings, "sandbox_image", "fuckingoffensive-sandbox"),
+            image=getattr(settings, "sandbox_image", "auto"),
             challenge_dir=challenge_dir,
             memory_limit=getattr(settings, "container_memory_limit", "4g"),
             network_enabled=False,
+            challenge_category=meta.category,
         )
         self.use_vision = supports_vision(model_spec)
         self.deps = SolverDeps(
@@ -203,6 +204,20 @@ class Solver:
 
         arch_result = await self.sandbox.exec("uname -m", timeout_s=10)
         container_arch = arch_result.stdout.strip() or "unknown"
+        if self.sandbox.selection:
+            self.tracer.event(
+                "sandbox_selection",
+                requested_profile=self.sandbox.selection.requested,
+                selected_image=self.sandbox.selection.image,
+                selected_image_id=self.sandbox.selection.image_id,
+                fallback=self.sandbox.selection.image != self.sandbox.selection.requested
+                and self.sandbox.selection.requested == "auto",
+                reason=self.sandbox.selection.reason,
+                container_arch=container_arch,
+                ghidra_available="ghidra" in self.sandbox.selection.image.lower(),
+                qemu_available="qemu" in self.sandbox.selection.image.lower(),
+                binary_architectures=self.sandbox.selection.binary_architectures,
+            )
 
         distfile_names = list_distfiles(self.challenge_dir)
         system_prompt = build_prompt(

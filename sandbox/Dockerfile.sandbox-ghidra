@@ -1,0 +1,60 @@
+# Optional Reverse Engineering image. Build the base image first:
+#   docker build -f sandbox/Dockerfile.sandbox -t fuckingoffensive-sandbox .
+#   docker build -f sandbox/Dockerfile.sandbox-ghidra \
+#     -t fuckingoffensive-sandbox-ghidra .
+#
+# Ghidra 11.4.2 is pinned because it has a documented JDK 21 requirement and
+# a stable public release asset. The checksum protects the build from a
+# substituted archive.
+
+FROM eclipse-temurin:21-jdk-jammy AS temurin
+FROM fuckingoffensive-sandbox
+
+LABEL org.offensivesolver.capability.ghidra="true"
+
+ARG GHIDRA_VERSION=11.4.2
+ARG GHIDRA_RELEASE_DATE=20250826
+ARG GHIDRA_SHA256=795a02076af16257bd6f3f4736c4fc152ce9ff1f95df35cd47e2adc086e037a6
+
+ENV JAVA_HOME=/opt/java/openjdk
+ENV GHIDRA_INSTALL_DIR=/opt/ghidra
+ENV PATH="/opt/java/openjdk/bin:/opt/ghidra/support:${PATH}"
+
+COPY --from=temurin /opt/java/openjdk /opt/java/openjdk
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl unzip \
+    && rm -rf /var/lib/apt/lists/* \
+    && curl --http1.1 --fail --show-error --location --retry 3 --connect-timeout 30 --max-time 1200 \
+       "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VERSION}_build/ghidra_${GHIDRA_VERSION}_PUBLIC_${GHIDRA_RELEASE_DATE}.zip" \
+       -o /tmp/ghidra.zip \
+    && echo "${GHIDRA_SHA256}  /tmp/ghidra.zip" | sha256sum -c - \
+    && unzip -q /tmp/ghidra.zip -d /opt \
+    && mv "/opt/ghidra_${GHIDRA_VERSION}_PUBLIC" "${GHIDRA_INSTALL_DIR}" \
+    && rm -f /tmp/ghidra.zip \
+    && test -x "${GHIDRA_INSTALL_DIR}/support/analyzeHeadless" \
+    && test -x "${GHIDRA_INSTALL_DIR}/support/pyghidraRun"
+
+# Public distributions carry x86-64 native components. Build the native
+# decompiler for ARM64 images so Ghidra itself remains usable on Apple Silicon.
+RUN if [ "$(dpkg --print-architecture)" = "arm64" ]; then \
+      cd "${GHIDRA_INSTALL_DIR}/support/gradle"; \
+      chmod +x ./gradlew; \
+      ./gradlew --no-daemon buildNatives; \
+    fi
+
+# Install the PyGhidra version bundled with this Ghidra release rather than a
+# potentially incompatible package pulled from PyPI in the base image.
+RUN pip3 uninstall -y pyghidra \
+    && pip3 install --no-cache-dir --no-index \
+       -f "${GHIDRA_INSTALL_DIR}/Ghidra/Features/PyGhidra/pypkg/dist" pyghidra \
+    && java -version \
+    && rm -rf /tmp/ghidra-smoke \
+    && mkdir -p /tmp/ghidra-smoke \
+    && HOME=/tmp GHIDRA_INSTALL_DIR="${GHIDRA_INSTALL_DIR}" \
+       "${GHIDRA_INSTALL_DIR}/support/analyzeHeadless" \
+       /tmp/ghidra-smoke Smoke -import /bin/true -deleteProject
+
+# DockerSandbox sets HOME to /challenge/workspace at runtime because its rootfs
+# is read-only. Keep this image usable for direct interactive inspection too.
+ENV GHIDRA_PROJECT_DIR=/challenge/workspace/ghidra-projects

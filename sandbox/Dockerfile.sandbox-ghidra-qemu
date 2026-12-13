@@ -1,0 +1,34 @@
+# Ghidra + QEMU overlay for ARM64 hosts solving x86-64 Reverse/Pwn tasks.
+# Build the Ghidra image first:
+#   docker build -f sandbox/Dockerfile.sandbox -t fuckingoffensive-sandbox .
+#   docker build -f sandbox/Dockerfile.sandbox-ghidra \
+#     -t fuckingoffensive-sandbox-ghidra .
+#   docker build -f sandbox/Dockerfile.sandbox-ghidra-qemu \
+#     -t fuckingoffensive-sandbox-ghidra-qemu .
+
+FROM fuckingoffensive-sandbox-ghidra
+
+USER root
+
+LABEL org.offensivesolver.capability.ghidra="true" \
+      org.offensivesolver.capability.qemu="true"
+
+RUN set -eux; \
+    if [ "$(dpkg --print-architecture)" = "arm64" ]; then \
+      sed -i -E 's/^deb (\[arch=arm64\] )?/deb [arch=arm64] /' /etc/apt/sources.list; \
+      printf '%s\n' \
+        'deb [arch=amd64] http://archive.ubuntu.com/ubuntu jammy main universe multiverse restricted' \
+        'deb [arch=amd64] http://archive.ubuntu.com/ubuntu jammy-updates main universe multiverse restricted' \
+        'deb [arch=amd64] http://security.ubuntu.com/ubuntu jammy-security main universe multiverse restricted' \
+        > /etc/apt/sources.list.d/amd64.list; \
+      dpkg --add-architecture amd64; \
+      apt-get update; \
+      apt-get install -y --no-install-recommends qemu-user-static libc6:amd64 libstdc++6:amd64 libgcc-s1:amd64; \
+    else \
+      apt-get update; \
+      apt-get install -y --no-install-recommends qemu-user-static; \
+    fi; \
+    rm -rf /var/lib/apt/lists/*
+
+RUN printf '%s\n' '#!/bin/sh' 'exec qemu-x86_64-static "$@"' > /usr/local/bin/run-x86 \
+    && chmod +x /usr/local/bin/run-x86

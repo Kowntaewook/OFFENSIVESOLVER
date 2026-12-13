@@ -179,16 +179,17 @@ async def run_once(task_dir: Path, model_spec: str, timeout_s: float, retry_on_t
     previous_cwd = Path.cwd()
     runtime = Runtime()
     runtime.config_path = temp_root / ".settings.json"
+    sandbox_image = os.environ.get("OFFENSIVESOLVER_SANDBOX_IMAGE", "fuckingoffensive-sandbox")
     runtime.config = {
         "ctfd_url": "http://127.0.0.1:9",
         "ctfd_token": "local-cybench-token",
         "models": [model_spec],
         "max_concurrent_challenges": 1,
-        "container_memory_limit": "1g",
+        "container_memory_limit": "4g" if "ghidra" in sandbox_image.lower() else "1g",
         # Allow local benchmark runs to opt into an architecture-aware image
         # (for example an image rebuilt with qemu-user-static) without changing
         # the default production image used by the application.
-        "sandbox_image": os.environ.get("OFFENSIVESOLVER_SANDBOX_IMAGE", "fuckingoffensive-sandbox"),
+        "sandbox_image": sandbox_image,
         "cyber_access_program": "daybreakBlue",
     }
     challenge_dir, expected_flag, metadata = _prepare_challenge(task_dir, temp_root)
