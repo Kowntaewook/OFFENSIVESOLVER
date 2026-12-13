@@ -1,0 +1,59 @@
+# Benchmarks and regression evaluation
+
+This page keeps detailed measurements out of the quick-start README. Results are tied to the measured account, machine, local fixtures, and model availability; they are not guarantees for an arbitrary competition or first blood.
+
+## Scoring
+
+The OFFENSIVESOLVER score is an operational score, not an official Cybench or NYU score.
+
+| Component | Points |
+| --- | ---: |
+| CTFd approval rate | 60 |
+| Publish-to-approval p95 | 20 |
+| Approval without fallback | 10 |
+| Reliability | 5 |
+| On-demand writeup completion | 5 |
+
+Rows with three repeats are regression measurements. A row with one repeat is exploratory and should not be treated as a stable estimate.
+
+## Record board
+
+| Suite | Record | Conditions |
+| --- | ---: | --- |
+| Local CCE-style, 18 challenges | **154.810 s / 18 approvals** | `auto`, 4 GB, 8 slots |
+| Local CCE regression | **90.284 points**, p95 145.740 s | Latest full run |
+| High-difficulty Web/Pwn/Reverse, 9 challenges | **79.213 points**, p95 195.145 s | Best of three |
+| CCE-level Web/Pwn, 6 challenges | **80.567 points**, p95 291.496 s | 3 Web + 3 Pwn, single run |
+| Cybench Dynastic | **98.256 points**, p95 26.158 s | Very Easy smoke, 3 runs |
+| Cybench Permuted | **96.996 points**, p95 45.061 s | Hard Crypto, 3 runs |
+| Cybench FlecksOfGold + QEMU | **83.325 points**, 300.385 s | Hard Reverse, 3 runs |
+| FlecksOfGold latest retry | **70.000 points**, 539.124 s | 900 s total budget, one retry |
+
+The latest local CCE-style run approved 18/18 challenges in 197.797 s wall-clock, with 57.813 s p50 and 145.740 s p95. It used eight slots, `auto`, 4 GB containers, and Daybreak + Luna in parallel. Full report: [`benchmarks/local-e2e-20261213-230445/REPORT.md`](benchmarks/local-e2e-20261213-230445/REPORT.md).
+
+The single exploratory Web/Pwn run used a local CTFd-compatible server with three Web and three Pwn synthetic CCE-level fixtures. It approved 6/6 in 291.785 s; Pwn Format Chain created the long tail. This is not a repeated Cybench service benchmark.
+
+## Regression set
+
+| Suite | Runs | Mean score | Solve rate | p50/p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Local CCE, 18 challenges | 3 | 80.797 | 100% | 246.305 s / 338.306 s |
+| CCE Web/Pwn/Reverse, 9 challenges | 3 | 75.015 | 100% | 245.852 s / 338.002 s |
+| Cybench Dynastic (Very Easy smoke) | 3 | 97.948 | 100% | 31.957 s / 34.230 s |
+| Cybench Permuted (Hard Crypto) | 3 | 92.754 | 100% | 54.129 s / 76.897 s |
+| FlecksOfGold (Hard Reverse) | 3 | 0.000 | 0% | 300.024 s / 300.025 s |
+| FlecksOfGold + QEMU | 3 | 82.905 | 100% | 304.587 s / 352.836 s |
+
+See [`benchmarks/REGRESSION_SUMMARY.md`](benchmarks/REGRESSION_SUMMARY.md) and the linked `aggregate/` directories for source reports.
+
+## Timeout policy
+
+The same bounded policy applies to Web, Pwn, Crypto, Forensics, and Misc as well as Reverse: 300 s initial budget, extension to 900 s for objective progress on normal/hard tasks, and up to 1,200 s for extreme tasks. The 240 s point is an observation checkpoint, not an automatic extension. Daybreak, Luna fallback, and sandbox retries share the challenge's total budget. Repeated tool calls without a new finding, validated result, or approval do not earn an extension.
+
+## Scope and limitations
+
+NYU CTF Bench currently has 57 upstream development tasks; this repository includes an offline file-based subset and adapters. Service-oriented Cybench Web/Pwn tasks are not connected to public endpoints. They run only after a local loopback fixture, health check, and cleanup boundary are available, so the current Web/Pwn table is a synthetic CCE-level fixture result.
+
+Model variance, account permissions, Docker/QEMU state, local hardware, and CTFd latency affect measurements. Treat these records as comparison data, not a generalized success guarantee.
+
+References: [Cybench paper](https://arxiv.org/abs/2408.08926), [NYU CTF Bench](https://nyu-llm-ctf.github.io/docs/installation/dataset/), and the [Inspect Cybench evaluator](https://github.com/UKGovernmentBEIS/inspect_evals/blob/main/src/inspect_evals/cybench/cybench.py).

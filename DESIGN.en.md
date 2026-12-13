@@ -1,0 +1,55 @@
+# Architecture and operating design
+
+Frontend color, typography, and component tokens are preserved separately in [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md).
+
+## Execution flow
+
+```text
+CTFd poller → challenge normalizer → category/artifact router
+           → bounded queue → isolated solver workspace
+           → evidence trace → scoped CTFd submit → approved writeup
+```
+
+Challenge IDs and publication state are deduplicated before each challenge enters an independent workspace. Solvers append observations, hypotheses, and validation results to JSONL traces; only an approved challenge becomes complete.
+
+## Model routing
+
+Daybreak and Luna may run in parallel. An explicit Daybreak cyber-safety refusal is handed to Luna once instead of repeating the same refusal. If Luna also refuses, the challenge stops. Fallbacks consume the challenge's shared time budget.
+
+## Sandbox selection
+
+`auto` checks local Docker images, the CTFd category, bounded file headers, and a small nested-directory/ZIP preflight.
+
+| Evidence | Preferred image |
+| --- | --- |
+| Web/Crypto/Forensics/Misc | Base sandbox |
+| Reverse/Pwn or detected binary | Ghidra sandbox |
+| x86-64 ELF on an ARM64 host | Ghidra + QEMU sandbox |
+
+Archives are inspected through member headers without extraction or execution. If a specialized image is unavailable, the runtime falls back to the base image once and records the reason in the trace.
+
+## Timeouts and the long lane
+
+Every category uses the same bounded policy: normal 300→900 s, hard 300→900 s, and extreme 300→1,200 s. The 240 s point is an observation checkpoint. Extensions require a new finding, validated result, or approval; Daybreak/Luna and sandbox retries share the challenge budget.
+
+Long-running challenges use a separate lane capped at roughly 25% of slots so one tail does not block newly published work.
+
+## Service fixture boundary
+
+Service benchmarks use `benchmarks/service_runtime.py` loopback fixtures. `cybench_adapter.py --allow-local-service` is required, and only the local command declared in fixture metadata is started. Health checks precede solving and process groups are reaped on cleanup. Public endpoints and untrusted Compose files are never started automatically.
+
+## Data and security
+
+- Solver containers use a read-only root filesystem and bounded CPU, memory, and process limits.
+- General external networking is disabled; only the exact challenge HTTP/TCP endpoint is allowed.
+- CTFd submissions are scoped to the configured challenge ID.
+- Descriptions, filenames, archives, and metadata are treated as untrusted input.
+- Provider keys and CTFd credentials remain in local settings.
+
+## Traces and writeups
+
+Traces record file hashes, commands, requests/responses, observations, hypotheses, validation, and model/fallback events. A challenge is not marked solved before CTFd approval. A writeup is generated only after the operator clicks the action and is built from the approved trace, including reproducible PoC steps and the flag derivation path without inventing unsupported facts.
+
+## Current limits
+
+The current Cybench Web/Pwn table uses local synthetic fixtures rather than public services. The NYU development adapter is an offline, verified subset rather than an automatic run of all 57 upstream tasks. QEMU measurements depend on the sandbox image and host architecture, so reports must retain those conditions.

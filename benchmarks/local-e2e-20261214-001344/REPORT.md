@@ -4,7 +4,7 @@
 - 대상: 로컬 CTFd 호환 모의 서버와 직접 만든 6개 합성 문제 (CCE 스타일 난이도)
 - 실제 실행 모델: codex/gpt-daybreak-blue-latest, codex/gpt-6-luna
 - 실행 모델: Daybreak + Luna 병렬 실행 · Daybreak 거절 시 이미 실행 중인 Luna 결과 사용
-- 분야/수: Crypto, Web, Reverse, Pwn, Forensics, Misc 각 1문제
+- 분야/수: Web 3문제 + Pwn 3문제 (CCE급 합성 fixture)
 - 동시 문제 슬롯: 6
 - 샌드박스 이미지 프로필: auto · 메모리 4g
 - 문제 풀이·CTFd 승인 경과: 291.785초
