@@ -220,6 +220,7 @@ class CodexSolver:
 
         self._proc: asyncio.subprocess.Process | None = None
         self._thread_id: str | None = None
+        self._turn_id: str | None = None
         self._step_count = 0
         self._flag: str | None = None
         self._confirmed = False
@@ -240,6 +241,7 @@ class CodexSolver:
         self._tcp_no_progress = 0
         self._turn_step_start = 0
         self._turn_budget_warned = False
+        self._turn_interrupt_requested = False
 
     async def start(self) -> None:
         auth = getattr(self.settings, "chatgpt_plan_auth", None)
@@ -384,6 +386,7 @@ class CodexSolver:
 
             # Server request: dynamic tool call
             if method == "item/tool/call" and msg_id is not None:
+                self._turn_id = params.get("turnId") or self._turn_id
                 await self._handle_tool_call(msg_id, params)
 
             # Notification: item completed — assistant text arrives here
@@ -496,6 +499,32 @@ class CodexSolver:
             logger.warning("[%s] Compaction request failed: %s", self.agent_name, exc)
             self.tracer.event("compact_failed", tokens=target, error=str(exc))
 
+    def _schedule_turn_interrupt(self, reason: str) -> None:
+        """Interrupt the active model turn after a confirmed/cancelled result.
+
+        The reader task must keep consuming JSON-RPC responses, so this is
+        deliberately scheduled rather than awaited from ``_read_loop``.
+        """
+        if self._turn_interrupt_requested or not self._thread_id or not self._turn_id:
+            return
+        self._turn_interrupt_requested = True
+        self.tracer.event("turn_interrupt_requested", reason=reason)
+        asyncio.create_task(self._interrupt_turn(self._thread_id, self._turn_id), name=f"interrupt-{self.agent_name}")
+
+    async def _interrupt_turn(self, thread_id: str, turn_id: str) -> None:
+        try:
+            await asyncio.wait_for(
+                self._rpc("turn/interrupt", {"threadId": thread_id, "turnId": turn_id}),
+                timeout=10,
+            )
+            self.tracer.event("turn_interrupted", turn_id=turn_id)
+        except Exception as exc:
+            # Some app-server versions finish a turn before accepting the
+            # interrupt. The solver still has the confirmed result, so this is
+            # diagnostic rather than a solve failure.
+            logger.debug("[%s] Turn interrupt unavailable: %s", self.agent_name, exc)
+            self.tracer.event("turn_interrupt_failed", error=str(exc))
+
     async def _handle_tool_call(self, request_id: int, params: dict) -> None:
         """Handle item/tool/call server request. Params are DynamicToolCallParams."""
         tool_name = params.get("tool", "")
@@ -519,6 +548,7 @@ class CodexSolver:
                 "contentItems": [{"type": "inputText", "text": reason}],
                 "success": True,
             })
+            self._schedule_turn_interrupt("confirmed" if self._confirmed else "cancelled")
             return
 
         # A flag-shaped value from a scoped service is a stronger signal than
@@ -632,6 +662,8 @@ class CodexSolver:
             "contentItems": content_items,
             "success": True,
         })
+        if self._confirmed:
+            self._schedule_turn_interrupt("confirmed")
 
     async def _exec_tool(self, name: str, args: dict) -> str | tuple[bytes, str]:
         if name == "bash":
@@ -708,15 +740,18 @@ class CodexSolver:
                 turn_started = time.monotonic()
                 self._turn_step_start = self._step_count
                 self._turn_budget_warned = False
+                self._turn_interrupt_requested = False
                 self._turn_done.clear()
                 self._structured_output = None
                 self._turn_error = None
-                await self._rpc("turn/start", {
+                turn_start = await self._rpc("turn/start", {
                     "threadId": self._thread_id,
                     "input": [{"type": "text", "text": prompt_text}],
                     "outputSchema": solver_output_json_schema(),
                     "cyberAccessProgram": getattr(self.settings, "cyber_access_program", "daybreakBlue"),
                 })
+                turn_data = turn_start.get("result", {}).get("turn", {})
+                self._turn_id = turn_data.get("id") or self._turn_id
 
                 await self._turn_done.wait()
                 self.tracer.event(
