@@ -10,6 +10,8 @@
   </p>
 </div>
 
+<p align="center"><a href="README.en.md">English documentation</a></p>
+
 OFFENSIVESOLVER는 CTFd 대회 페이지를 로컬 작업공간으로 연결합니다. 문제가 공개되면 분야별 solver를 독립 Docker 작업공간에서 병렬 실행하고, 관찰·도구 trace·제출 결과를 한 화면에 보존합니다. CTFd가 `CORRECT` 또는 `ALREADY SOLVED`로 확인한 경우에만 해결로 기록하며, 상세 Markdown 롸업은 운영자가 요청한 순간에만 생성합니다.
 
 ## 한눈에 보기
