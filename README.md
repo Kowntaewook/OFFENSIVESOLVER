@@ -143,21 +143,33 @@ CTFd의 `/ctfd` 마운트 경로를 보존하므로 `https://ctf.example.org/ctf
 
 ## 로컬 E2E 측정
 
-최신 플랫폼 검증 패치를 포함한 로컬 CTFd 호환 모의 서버와 CCE 스타일 합성 문제 18개의 E2E 결과입니다. 2026-12-13 15:39 KST에 ChatGPT 플랜 Daybreak를 기본 모델로 실행했습니다.
+최신 플랫폼 검증 패치를 포함한 로컬 CTFd 호환 모의 서버와 CCE 스타일 합성 문제 18개의 E2E 결과입니다. 2026-12-13 15:46 KST에 ChatGPT 플랜 Daybreak와 `auto` 샌드박스 선택으로 실행했습니다.
 
 | 항목 | 결과 |
 | --- | ---: |
 | 문제 수 | 18 |
 | CTFd 승인 | 18/18 |
 | 동시 문제 슬롯 | 8 |
-| 공개 → 승인 전체 시간 | 328.182초 (약 5분 28초) |
-| 공개 → 승인 p50 / p95 | 89.258초 / 291.569초 |
-| 큐 대기 p50 / p95 | 28.829초 / 88.504초 |
-| 버튼 클릭 롸업 생성 | 18개, 0.026초 |
-| Luna fallback | 9회 (9/9 승인) |
-| 기록 토큰 | 2,299,199 |
+| 샌드박스 프로필 | `auto` · 컨테이너 4GB |
+| 공개 → 승인 전체 시간 | 180.689초 (약 3분 1초) |
+| 공개 → 승인 p50 / p95 | 71.713초 / 138.926초 |
+| 큐 대기 p50 / p95 | 33.097초 / 70.963초 |
+| 버튼 클릭 롸업 생성 | 18개, 0.022초 |
+| Luna fallback | 12회 (12/12 승인) |
+| 기록 토큰 | 1,968,250 |
 
-이 수치는 실제 대회의 first blood나 임의 CTF의 성공률을 보장하지 않습니다. 모델 접근 권한, 로컬 하드웨어, 문제 난이도, CTFd 응답 시간이 결과를 바꿀 수 있습니다. 재현 가능한 요약은 [`benchmarks/local-e2e-20261213-153938/REPORT.md`](benchmarks/local-e2e-20261213-153938/REPORT.md)에서 확인하실 수 있습니다.
+재현할 때는 프로젝트 가상환경과 `auto` 샌드박스 프로필을 사용합니다.
+
+```sh
+OFFENSIVESOLVER_BENCHMARK_PROFILE=cce \
+OFFENSIVESOLVER_BENCHMARK_CCE_ONLY=1 \
+OFFENSIVESOLVER_BENCHMARK_SLOTS=8 \
+OFFENSIVESOLVER_BENCHMARK_SANDBOX_IMAGE=auto \
+OFFENSIVESOLVER_BENCHMARK_MEMORY_LIMIT=4g \
+  .venv/bin/python .local_e2e_benchmark.py
+```
+
+이 수치는 실제 대회의 first blood나 임의 CTF의 성공률을 보장하지 않습니다. 모델 접근 권한, 로컬 하드웨어, 문제 난이도, CTFd 응답 시간이 결과를 바꿀 수 있습니다. 재현 가능한 요약은 [`benchmarks/local-e2e-20261213-154633/REPORT.md`](benchmarks/local-e2e-20261213-154633/REPORT.md)에서 확인하실 수 있습니다.
 
 ## 회귀 평가 점수
 

@@ -17,6 +17,8 @@ except ValueError:
     SLOTS = 6
 BENCHMARK_PROFILE = os.environ.get("OFFENSIVESOLVER_BENCHMARK_PROFILE", "baseline").strip().lower() or "baseline"
 CCE_ONLY = os.environ.get("OFFENSIVESOLVER_BENCHMARK_CCE_ONLY", "0").strip().lower() in {"1", "true", "yes"}
+BENCHMARK_SANDBOX_IMAGE = os.environ.get("OFFENSIVESOLVER_BENCHMARK_SANDBOX_IMAGE", "fuckingoffensive-sandbox").strip() or "fuckingoffensive-sandbox"
+BENCHMARK_MEMORY_LIMIT = os.environ.get("OFFENSIVESOLVER_BENCHMARK_MEMORY_LIMIT", "1g").strip() or "1g"
 BENCHMARK_CATEGORIES = {
     item.strip().lower()
     for item in os.environ.get("OFFENSIVESOLVER_BENCHMARK_CATEGORIES", "").split(",")
@@ -605,8 +607,8 @@ async def main():
     runtime=Runtime()
     runtime.config_path=temp_root/".settings.json"
     runtime.config={"ctfd_url":"","ctfd_token":"local-benchmark-token","models":MODELS,"poll_interval_s":POLL,
-                    "max_concurrent_challenges":SLOTS,"auto_submit":True,"container_memory_limit":"1g",
-                    "sandbox_image":"fuckingoffensive-sandbox","coordinator_model":"","cyber_access_program":"daybreakBlue"}
+                    "max_concurrent_challenges":SLOTS,"auto_submit":True,"container_memory_limit":BENCHMARK_MEMORY_LIMIT,
+                    "sandbox_image":BENCHMARK_SANDBOX_IMAGE,"coordinator_model":"","cyber_access_program":"daybreakBlue"}
     webapp.CHALLENGES_PATH=temp_root/"challenges"; webapp.WRITEUPS_PATH=temp_root/"writeups"
     webapp.CHALLENGES_PATH.mkdir(parents=True,exist_ok=True)
     os.chdir(temp_root)
@@ -750,6 +752,7 @@ async def main():
                  "writeup_generation_duration_s":writeup_generation_duration_s,
                  "writeup_generation_errors":writeup_errors,
                  "models":MODELS,"requested_models":REQUESTED_MODELS,"challenge_slots":SLOTS,
+                 "sandbox_image":BENCHMARK_SANDBOX_IMAGE,"container_memory_limit":BENCHMARK_MEMORY_LIMIT,
                  "cyber_refusal_fallback_model":"codex/gpt-6-luna",
                  "cyber_refusal_flow":"Daybreak explicit refusal; immediate one Luna attempt; then stop.",
                  "challenge_count":len(records),"accepted_count":len(accepted),"attempt_count":len(attempts),
@@ -788,6 +791,7 @@ async def main():
         "- 처리 순서: Daybreak 명시적 거절 → 즉시 Luna 1회 시도 → 미해결 표시",
         f"- 분야/수: Crypto, Web, Reverse, Pwn, Forensics, Misc 각 {summary.get('challenge_count', 0)//6}문제",
         f"- 동시 문제 슬롯: {SLOTS}",
+        f"- 샌드박스 이미지 프로필: {BENCHMARK_SANDBOX_IMAGE} · 메모리 {BENCHMARK_MEMORY_LIMIT}",
         f"- 문제 풀이·CTFd 승인 경과: {summary.get('solve_duration_s',0)}초",
         f"- CTFd 정답 승인: {summary.get('accepted_count',0)}/{summary.get('challenge_count',12)}",
         f"- CTF 범위 확인 재시도: {summary.get('scope_retry_count',0)}회 · 재시도 뒤 승인: {summary.get('accepted_after_scope_retry',0)}문제",
