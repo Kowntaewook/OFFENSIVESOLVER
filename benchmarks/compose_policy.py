@@ -21,6 +21,9 @@ _FORBIDDEN_SERVICE_KEYS = {
     "cap_add",
     "dockerfile",
     "container_name",
+    "env_file",
+    "secrets",
+    "configs",
 }
 
 
@@ -104,10 +107,13 @@ def validate_compose_file(compose_file: str | Path, fixture_root: str | Path | N
                 if isinstance(config, dict) and config.get("external"):
                     raise ComposePolicyError(f"service {name!r} uses external network {net_name!r}")
     top_networks = document.get("networks") or {}
-    if isinstance(top_networks, dict):
-        for name, config in top_networks.items():
-            if isinstance(config, dict) and config.get("external"):
-                raise ComposePolicyError(f"compose file uses external network {name!r}")
+    if not isinstance(top_networks, dict) or not top_networks:
+        raise ComposePolicyError("compose fixture must define an internal network")
+    for name, config in top_networks.items():
+        if not isinstance(config, dict) or config.get("external"):
+            raise ComposePolicyError(f"compose file uses an external or invalid network {name!r}")
+        if config.get("internal") is not True:
+            raise ComposePolicyError(f"compose network {name!r} must set internal: true")
     return {
         "compose_file": str(path),
         "services": sorted(str(name) for name in document["services"]),

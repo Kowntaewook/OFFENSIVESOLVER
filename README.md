@@ -184,9 +184,11 @@ OFFENSIVESOLVER_BENCHMARK_MEMORY_LIMIT=4g \
 | 로컬 CCE · Daybreak+Luna 병렬 | **154.810초 / 18/18 승인** | `auto`, 4GB, 8슬롯 · [상세 리포트](benchmarks/local-e2e-20261213-225042/REPORT.md) |
 | 로컬 CCE 18문제 회귀 | **90.284점**, p95 145.740초 | 최신 전체 실행 · [상세 리포트](benchmarks/local-e2e-20261213-230445/REPORT.md) |
 | 로컬 고난도 Web/Pwn/Reverse 9문제 | **79.213점**, p95 195.145초 | 3회 반복 중 최고 점수 |
+| CCE급 Web/Pwn 6문제 단일 회차 | **80.567점**, p95 291.496초 | Web 3개 + Pwn 3개 · 6슬롯 · [상세 리포트](benchmarks/local-e2e-20261214-001344/REPORT.md) |
 | Cybench Dynastic | **98.256점**, p95 26.158초 | Very Easy smoke · 3회 반복 |
 | Cybench Permuted | **96.996점**, p95 45.061초 | Hard Crypto · 3회 반복 |
 | Cybench FlecksOfGold + QEMU | **83.325점**, 300.385초 | Hard Reverse · 3회 반복 |
+| Cybench FlecksOfGold + QEMU 최신 재시도 | **70.000점**, 539.124초 | 900초 총 예산 · timeout retry 1회 · [JSON](benchmarks/latest-cybench-flecks-qemu-20261214/report-1.json) |
 
 이 기록은 공개된 합성 문제·벤치마크 과제와 현재 컴퓨터/계정 조건에서의 기록이며, 실제 대회의 first blood 기록이나 일반화된 처리 보장을 의미하지 않습니다.
 

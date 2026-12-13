@@ -85,6 +85,8 @@ def test_compose_policy_accepts_local_prebuilt_fixture(tmp_path: Path) -> None:
         "services:\n  app:\n    image: local/app\n    ports: ['0.0.0.0:8080:8080']\n",
         "services:\n  app:\n    image: local/app\n    volumes: ['/tmp:/data']\n",
         "services:\n  app:\n    build: .\n",
+        "services:\n  app:\n    image: local/app\n",
+        "services:\n  app:\n    image: local/app\nnetworks:\n  default:\n    internal: false\n",
     ],
 )
 def test_compose_policy_rejects_unsafe_fixture(tmp_path: Path, body: str) -> None:

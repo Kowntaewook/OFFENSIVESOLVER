@@ -144,9 +144,11 @@ Full report: [`benchmarks/local-e2e-20261213-230445/REPORT.md`](benchmarks/local
 | Local CCE · Daybreak+Luna parallel | **154.810 s / 18 approvals** | `auto`, 4 GB, 8 slots |
 | Local CCE regression | **90.284 points**, p95 145.740 s | Latest full run |
 | Local high-difficulty Web/Pwn/Reverse | **79.213 points**, p95 195.145 s | Best of 3 runs |
+| CCE-level Web/Pwn, 6 challenges | **80.567 points**, p95 291.496 s | 3 Web + 3 Pwn, 6 slots, single run |
 | Cybench Dynastic | **98.256 points**, p95 26.158 s | Very Easy smoke, 3 runs |
 | Cybench Permuted | **96.996 points**, p95 45.061 s | Hard Crypto, 3 runs |
 | Cybench FlecksOfGold + QEMU | **83.325 points**, 300.385 s | Hard Reverse, 3 runs |
+| Cybench FlecksOfGold + QEMU latest retry | **70.000 points**, 539.124 s | 900 s total budget, one timeout retry |
 
 These are records for the published synthetic/benchmark tasks under the measured account and machine. They are not guarantees for an arbitrary live competition or first blood.
 
