@@ -267,6 +267,7 @@ class CodexSolver:
                 ghidra_available="ghidra" in self.sandbox.selection.image.lower(),
                 qemu_available="qemu" in self.sandbox.selection.image.lower(),
                 binary_architectures=self.sandbox.selection.binary_architectures,
+                archive_scan_limited=self.sandbox.selection.archive_scan_limited,
                 image_architecture=self.sandbox.selection.image_architecture,
             )
 

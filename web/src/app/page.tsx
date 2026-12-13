@@ -46,9 +46,9 @@ type Challenge = {
   category: string;
   value: number;
   solves: number;
-  status: "queued" | "solving" | "solved" | "blocked" | "fallback_failed" | "open";
+  status: "queued" | "solving" | "solved" | "blocked" | "fallback_failed" | "timeout" | "open";
   agents: Record<string, AgentStatus>;
-  result?: { flag?: string; submit?: string; status?: string; retry_count?: number; fallback_model?: string | null; message?: string; models?: string[]; writeup_path?: string; writeup_status?: string } | null;
+  result?: { flag?: string; submit?: string; status?: string; retry_count?: number; fallback_model?: string | null; message?: string; timeout_reason?: string | null; timeout_profile?: string; writeup_path?: string; writeup_status?: string } | null;
 };
 type EventItem = { ts: number; level: string; message: string };
 type AppState = {
@@ -78,10 +78,11 @@ type ProviderForm = {
 type ModelOption = { spec: string; provider: string; model: string; name: string; description?: string; default?: boolean; vision?: boolean };
 
 const englishUi: Record<string, string> = {
+  "Daybreak + Luna 기본 조합 적용": "Use the Daybreak + Luna defaults",
   "대시보드": "Dashboard", "대회 현황": "Competition overview", "문제": "Challenges", "문제 목록": "Challenge list",
   "에이전트": "Agents", "에이전트와 풀이 기록": "Agents and solve traces", "연동 설정": "Integrations", "활동 기록": "Activity",
   "계정 및 연동 설정": "Account and integrations", "실행 기록": "Run history", "워크스페이스": "Workspace", "시스템": "System", "대회": "Competition",
-  "감시 중": "Watching", "대기 중": "Queued", "풀이 중": "Solving", "해결": "Solved", "보안 제한": "Safety blocked", "재시도 실패": "Retry failed", "미해결": "Unsolved", "실행 중": "Running", "중지됨": "Stopped",
+  "감시 중": "Watching", "대기 중": "Queued", "풀이 중": "Solving", "해결": "Solved", "보안 제한": "Safety blocked", "재시도 실패": "Retry failed", "시간 초과": "Timed out", "미해결": "Unsolved", "실행 중": "Running", "중지됨": "Stopped",
   "오류": "Error", "주의": "Warning", "정보": "Info", "디버그": "Debug", "설정": "Settings", "연결 설정": "Connection settings", "CTFd 연결": "Connect CTFd", "CTFd 연결 안 됨": "CTFd not connected",
   "활성 대회 없음": "No active competition", "로컬 엔진 준비됨": "Local engine ready", "로컬 엔진 오프라인": "Local engine offline", "실시간 감시": "Live watch", "대회 감시 중": "Watching competition", "감시 중지됨": "Watcher stopped",
   "엔진 준비됨": "Engine ready", "엔진 오프라인": "Engine offline", "확인 주기": "Poll interval", "작업자": "Workers", "문제 대기열": "Challenge queue", "전체 문제": "All challenges", "병렬 에이전트": "Parallel agents", "풀이 현황": "Solve status", "실시간": "Live",
@@ -112,7 +113,7 @@ function useI18n() {
 }
 
 const EMPTY_CONFIG: ProviderConfig = {
-  ctfd_url: "", ctfd_auth_mode: "login", models: ["codex/gpt-6.1-terra", "codex/gpt-6-luna"], poll_interval_s: 1.5,
+  ctfd_url: "", ctfd_auth_mode: "login", models: ["codex/gpt-daybreak-blue-latest", "codex/gpt-6-luna"], poll_interval_s: 1.5,
   max_concurrent_challenges: 8, sandbox_image: "auto", auto_submit: true, has_ctfd_token: false,
   has_ctfd_login: false, has_openai_key: false, openai_base_url: "https://api.openai.com/v1",
   ollama_base_url: "http://127.0.0.1:11434/v1", has_ollama_key: false, coordinator_model: "",
@@ -149,7 +150,7 @@ function initials(spec: string) {
   return model.replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase();
 }
 function statusLabel(status: string) {
-  return ({ watching: "감시 중", queued: "대기 중", solving: "풀이 중", solved: "해결", blocked: "보안 제한", fallback_failed: "재시도 실패", open: "미해결", running: "실행 중", stopped: "중지됨" } as Record<string, string>)[status] || status;
+  return ({ watching: "감시 중", queued: "대기 중", solving: "풀이 중", solved: "해결", blocked: "보안 제한", fallback_failed: "재시도 실패", timeout: "시간 초과", open: "미해결", running: "실행 중", stopped: "중지됨" } as Record<string, string>)[status] || status;
 }
 
 function eventLevelLabel(level: string) {
@@ -170,7 +171,7 @@ export default function Home() {
   const [form, setForm] = React.useState<ProviderForm>({
     ctfd_url: "", ctfd_auth_mode: "login", ctfd_token: "", ctfd_user: "", ctfd_pass: "", openai_api_key: "",
     openai_base_url: "https://api.openai.com/v1", ollama_base_url: "http://127.0.0.1:11434/v1",
-    ollama_api_key: "ollama", models: "codex/gpt-6.1-terra\ncodex/gpt-6-luna",
+    ollama_api_key: "ollama", models: "codex/gpt-daybreak-blue-latest\ncodex/gpt-6-luna",
     poll_interval_s: "1.5", max_concurrent_challenges: "8", sandbox_image: "auto", auto_submit: true,
     coordinator_model: "", cyber_access_program: "daybreakBlue",
   });
@@ -236,17 +237,18 @@ export default function Home() {
       if (!response.ok) throw new Error(data.detail || t("모델 목록을 가져오지 못했습니다."));
       setModelCatalog(data.models || []);
       const liveCodexModels: ModelOption[] = (data.models || []).filter((model: ModelOption) => model.provider === "codex");
-      const terra = liveCodexModels.find((model) => model.model === "gpt-6.1-terra");
+      const daybreak = liveCodexModels.find((model) => model.model === "gpt-daybreak-blue-latest");
       const luna = liveCodexModels.find((model) => model.model === "gpt-6-luna");
-      if (terra && luna) {
+      if (daybreak && luna) {
         setForm((old) => {
           const current = old.models.split(/\r?\n/).map((model) => model.trim()).filter(Boolean);
           const previousDefaults = [
             ["codex/gpt-5.4", "codex/gpt-5.4-mini"],
             ["codex/gpt-daybreak-blue-latest", "codex/gpt-6.1-terra"],
+            ["codex/gpt-6.1-terra", "codex/gpt-6-luna"],
           ];
           return previousDefaults.some((defaults) => current.length === defaults.length && defaults.every((model, index) => current[index] === model))
-            ? { ...old, models: [terra.spec, luna.spec].join("\n") }
+            ? { ...old, models: [daybreak.spec, luna.spec].join("\n") }
             : old;
         });
       }
@@ -417,7 +419,7 @@ export default function Home() {
     `${item.name} ${item.category}`.toLowerCase().includes(query.toLowerCase()),
   );
   const activeChallengeList = current.challenges.filter((item) => item.status === "solving");
-  const queueList = current.challenges.filter((item) => item.status === "queued" || item.status === "open");
+  const queueList = current.challenges.filter((item) => item.status === "queued" || item.status === "timeout" || item.status === "open");
   const allAgents = current.challenges.flatMap((challenge) => Object.entries(challenge.agents).map(([model, agent]) => ({ challenge, model, agent })));
   const watcherConfigured = Boolean(config.ctfd_url && (config.has_ctfd_token || config.has_ctfd_login));
   const onWatcherAction = isWatching || watcherConfigured ? toggleWatcher : () => setPage("Providers");
@@ -620,7 +622,7 @@ function ChallengeRow({ challenge, busy, onQueue, onWriteup, compact = false }: 
   const isSolved = challenge.status === "solved";
   return <div className="group flex items-center gap-3 px-4 py-3 transition hover:bg-[#1e1d20] md:px-5">
     <div className={`grid size-8 shrink-0 place-items-center rounded-md border ${challenge.category.toLowerCase().includes("reverse") ? "border-[#39313f] bg-[#27232d] text-[#c0a2d1]" : challenge.category.toLowerCase().includes("crypto") ? "border-[#34374a] bg-[#222633] text-[#a9b1e2]" : "border-[#3c2e30] bg-[#292124] text-[#d9989b]"}`}><CategoryIcon category={challenge.category} /></div>
-    <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="truncate text-[12px] font-semibold text-[#e9e5e7]">{challenge.name}</span><span className="rounded border border-[#353237] bg-[#242226] px-1.5 py-0.5 text-[9px] text-[#aaa5ac]">{challenge.category}</span></div><div className="mt-1 flex items-center gap-3 text-[10px] text-[#8f8b92]"><span>{challenge.value ? `${challenge.value}${t("점")}` : t("—점")}</span><span>{challenge.solves}{t("회 해결")}</span>{Object.keys(challenge.agents || {}).length > 0 && <span>{Object.keys(challenge.agents).length}{t("개 모델")}</span>}{(challenge.result?.status === "cyber_safety_refused" || challenge.result?.status === "fallback_failed") && <span className="text-[#e69a83]">{challenge.result.message || t("자동 재시도 종료")}</span>}{challenge.result?.writeup_path ? <a href={`/api/writeups/${encodeURIComponent(challenge.result.writeup_path.split("/").at(-1)!.replace(/\.md$/, ""))}`} download className="inline-flex items-center gap-1 font-semibold text-[#ed969a] hover:text-[#ffc4c6]"><Download size={11} />{t("롸업 .md")}</a> : isSolved && onWriteup ? <button disabled={busy === `writeup-${challenge.name}`} onClick={() => onWriteup(challenge.name)} className="inline-flex items-center gap-1 font-semibold text-[#ed969a] hover:text-[#ffc4c6] disabled:opacity-50" title={t("승인된 풀이의 Markdown 롸업 생성")}>{busy === `writeup-${challenge.name}` ? <LoaderCircle size={11} className="animate-spin" /> : <FileText size={11} />}{t("롸업 생성")}</button> : null}{challenge.result?.writeup_status === "failed" && <span className="text-[#f08c90]">{t("롸업 생성 실패")}</span>}</div></div>
+    <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="truncate text-[12px] font-semibold text-[#e9e5e7]">{challenge.name}</span><span className="rounded border border-[#353237] bg-[#242226] px-1.5 py-0.5 text-[9px] text-[#aaa5ac]">{challenge.category}</span></div><div className="mt-1 flex items-center gap-3 text-[10px] text-[#8f8b92]"><span>{challenge.value ? `${challenge.value}${t("점")}` : t("—점")}</span><span>{challenge.solves}{t("회 해결")}</span>{Object.keys(challenge.agents || {}).length > 0 && <span>{Object.keys(challenge.agents).length}{t("개 모델")}</span>}{(challenge.result?.status === "cyber_safety_refused" || challenge.result?.status === "fallback_failed" || challenge.result?.status === "timeout") && <span className="text-[#e69a83]">{challenge.result.message || (challenge.result.timeout_reason ? `${t("시간 초과")} · ${challenge.result.timeout_reason}` : t("자동 재시도 종료"))}</span>}{challenge.result?.writeup_path ? <a href={`/api/writeups/${encodeURIComponent(challenge.result.writeup_path.split("/").at(-1)!.replace(/\.md$/, ""))}`} download className="inline-flex items-center gap-1 font-semibold text-[#ed969a] hover:text-[#ffc4c6]"><Download size={11} />{t("롸업 .md")}</a> : isSolved && onWriteup ? <button disabled={busy === `writeup-${challenge.name}`} onClick={() => onWriteup(challenge.name)} className="inline-flex items-center gap-1 font-semibold text-[#ed969a] hover:text-[#ffc4c6] disabled:opacity-50" title={t("승인된 풀이의 Markdown 롸업 생성")}>{busy === `writeup-${challenge.name}` ? <LoaderCircle size={11} className="animate-spin" /> : <FileText size={11} />}{t("롸업 생성")}</button> : null}{challenge.result?.writeup_status === "failed" && <span className="text-[#f08c90]">{t("롸업 생성 실패")}</span>}</div></div>
     <StatusPill status={challenge.status} />
     {!isActive && !isSolved && <button disabled={busy === `queue-${challenge.name}`} onClick={() => onQueue(challenge.name)} className="grid size-7 shrink-0 place-items-center rounded-md border border-transparent text-[#929097] opacity-0 transition hover:border-[#4c3033] hover:bg-[#302124] hover:text-[#f08b8f] group-hover:opacity-100 disabled:opacity-50" title={t("문제 대기열에 추가")}>{busy === `queue-${challenge.name}` ? <LoaderCircle size={13} className="animate-spin" /> : <ArrowRight size={14} />}</button>}
     {compact && isActive && <div className="flex min-w-[76px] items-center gap-1.5 text-[9px] font-semibold text-[#e68185]"><span className="size-1 rounded-full bg-[#ed444b]" />{Object.keys(challenge.agents).length}{t("개 에이전트")}</div>}
@@ -637,8 +639,8 @@ function CategoryIcon({ category }: { category: string }) {
 
 function StatusPill({ status }: { status: string }) {
   const { t } = useI18n();
-  const style = status === "solving" ? "border-[#623338] bg-[#331f22] text-[#f08c90]" : status === "queued" ? "border-[#4a3c29] bg-[#2b261e] text-[#d7b77c]" : status === "solved" ? "border-[#304838] bg-[#202d24] text-[#97cda3]" : status === "blocked" ? "border-[#653c32] bg-[#35221e] text-[#f0a18d]" : status === "fallback_failed" ? "border-[#55412d] bg-[#30271f] text-[#d7b77c]" : "border-[#39363b] bg-[#252327] text-[#a39ea5]";
-  return <span className={`inline-flex h-5 shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[8px] font-bold tracking-[.06em] ${style}`}><span className={`size-1 rounded-full ${status === "solving" ? "bg-[#f05258]" : status === "queued" ? "bg-[#d5a340]" : status === "solved" ? "bg-[#70bf85]" : status === "blocked" ? "bg-[#e48368]" : status === "fallback_failed" ? "bg-[#d7a340]" : "bg-[#858087]"}`} />{t(statusLabel(status))}</span>;
+  const style = status === "solving" ? "border-[#623338] bg-[#331f22] text-[#f08c90]" : status === "queued" ? "border-[#4a3c29] bg-[#2b261e] text-[#d7b77c]" : status === "solved" ? "border-[#304838] bg-[#202d24] text-[#97cda3]" : status === "blocked" ? "border-[#653c32] bg-[#35221e] text-[#f0a18d]" : status === "fallback_failed" ? "border-[#55412d] bg-[#30271f] text-[#d7b77c]" : status === "timeout" ? "border-[#623b31] bg-[#33231f] text-[#efaa87]" : "border-[#39363b] bg-[#252327] text-[#a39ea5]";
+  return <span className={`inline-flex h-5 shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[8px] font-bold tracking-[.06em] ${style}`}><span className={`size-1 rounded-full ${status === "solving" ? "bg-[#f05258]" : status === "queued" ? "bg-[#d5a340]" : status === "solved" ? "bg-[#70bf85]" : status === "blocked" ? "bg-[#e48368]" : status === "fallback_failed" ? "bg-[#d7a340]" : status === "timeout" ? "bg-[#ef9b6d]" : "bg-[#858087]"}`} />{t(statusLabel(status))}</span>;
 }
 
 function WorkerCard({ challenge }: { challenge: Challenge }) {
@@ -736,7 +738,7 @@ function ProviderView({ form, setForm, config, busy, modelCatalog, modelCatalogE
   const optionBySpec = new Map(options.map((option) => [option.spec, option]));
   const connectSaved = config.has_ctfd_token || config.has_ctfd_login;
   const authSaved = form.ctfd_auth_mode === "token" ? config.has_ctfd_token : config.has_ctfd_login;
-  const recommended = options.filter((option) => option.provider === "codex" && ["gpt-6.1-terra", "gpt-6-luna"].includes(option.model));
+  const recommended = options.filter((option) => option.provider === "codex" && ["gpt-daybreak-blue-latest", "gpt-6-luna"].includes(option.model));
   const addModel = (spec: string) => {
     if (spec && !selectedModels.includes(spec)) patch("models", [...selectedModels, spec].join("\n"));
   };
@@ -762,7 +764,7 @@ function ProviderView({ form, setForm, config, busy, modelCatalog, modelCatalogE
             {modelCatalogError && <div className="flex items-center justify-between gap-3 rounded-md border border-[#493034] bg-[#241b1e] px-3 py-2 text-[9px] text-[#d99da0]"><span>{modelCatalogError}</span><span className="shrink-0">{t("ChatGPT 연결 확인")}</span></div>}
             <Field label={t("모델 추가")}><select aria-label={t("사용 가능한 모델 추가")} value="" onChange={(event) => addModel(event.target.value)} className="field-input"><option value="">{t("모델 선택…")}</option>{["codex", "openai", "ollama"].map((provider) => { const group = options.filter((option) => option.provider === provider); return group.length ? <optgroup key={provider} label={provider === "codex" ? t("ChatGPT 플랜") : provider === "openai" ? "OpenAI API" : "Ollama"}>{group.map((option) => <option key={option.spec} value={option.spec} disabled={selectedModels.includes(option.spec)}>{option.name}{option.default ? ` · ${t("기본 모델")}` : ""}</option>)}</optgroup> : null; })}</select></Field>
             <div className="flex flex-wrap gap-1.5">{selectedModels.map((spec) => { const option = optionBySpec.get(spec); return <span key={spec} className="inline-flex max-w-full items-center gap-1.5 rounded border border-[#493034] bg-[#2a1d20] px-2 py-1 text-[9px] text-[#f0c4c6]"><span className="truncate">{option?.name || spec}</span><button type="button" onClick={() => removeModel(spec)} aria-label={`${option?.name || spec} 제거`} className="text-[#bd898d] hover:text-white"><X size={11} /></button></span>; })}</div>
-            {recommended.length > 1 && <button type="button" onClick={() => patch("models", recommended.map((option) => option.spec).join("\n"))} className="text-[9px] font-semibold text-[#e18a8f] hover:text-[#ffc1c3]">{t("Terra + Luna 기본 조합 적용")}</button>}
+            {recommended.length > 1 && <button type="button" onClick={() => patch("models", recommended.map((option) => option.spec).join("\n"))} className="text-[9px] font-semibold text-[#e18a8f] hover:text-[#ffc1c3]">{t("Daybreak + Luna 기본 조합 적용")}</button>}
             <div className="grid gap-3 border-t border-[#2d2b2f] pt-3 md:grid-cols-2">
               <Field label={t("동시 풀이 작업 수")}><Input type="number" min="1" max="48" value={form.max_concurrent_challenges} onChange={(event) => patch("max_concurrent_challenges", event.target.value)} className="field-input" /><p className="mt-1.5 text-[10px] leading-relaxed text-[#8f8b92]">{t("최대 48개 · 문제마다 선택한 모델 수만큼 샌드박스가 실행됩니다.")}</p></Field>
               <Field label={t("CTFd 확인 간격")}><div className="relative"><Input type="number" min="1" max="10" step="0.5" value={form.poll_interval_s} onChange={(event) => patch("poll_interval_s", event.target.value)} className="field-input pr-10" /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-[#8f8b92]">{t("초")}</span></div></Field>

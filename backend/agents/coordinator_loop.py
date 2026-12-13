@@ -51,6 +51,7 @@ def build_deps(
         challenges_root=challenges_root,
         no_submit=no_submit,
         max_concurrent_challenges=getattr(settings, "max_concurrent_challenges", 10),
+        long_lane_limit=max(1, min(2, (getattr(settings, "max_concurrent_challenges", 10) + 3) // 4)),
         challenge_dirs=challenge_dirs or {},
         challenge_metas=challenge_metas or {},
     )
@@ -267,7 +268,7 @@ async def _auto_spawn_one(deps: CoordinatorDeps, challenge_name: str) -> bool:
         from backend.agents.coordinator_core import do_spawn_swarm
         result = await do_spawn_swarm(deps, challenge_name)
         logger.info(f"Auto-spawn {challenge_name}: {result[:100]}")
-        return not result.startswith("At capacity")
+        return not result.startswith(("At capacity", "Long lane at capacity"))
     except Exception as e:
         logger.warning(f"Auto-spawn failed for {challenge_name}: {e}")
         return True

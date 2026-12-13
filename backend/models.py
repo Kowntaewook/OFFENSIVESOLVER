@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
 # Default model specs — claude-sdk and codex providers use the new solver backends
 DEFAULT_MODELS: list[str] = [
-    "codex/gpt-6.1-terra",
+    "codex/gpt-daybreak-blue-latest",
     "codex/gpt-6-luna",
 ]
 

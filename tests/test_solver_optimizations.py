@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import io
 from pathlib import Path
+import zipfile
 
 from backend.tool_policy import allowed_tool_names, is_interactive_tcp
 from backend.tools.core import do_tcp_batch_exchange
@@ -109,6 +111,125 @@ def test_auto_sandbox_selects_ghidra_qemu_for_x86_64_elf_on_arm64(tmp_path: Path
         assert selected.needs_ghidra is True
         assert selected.needs_qemu is True
         assert selected.binary_architectures == ("x86_64",)
+
+    asyncio.run(scenario())
+
+
+def test_auto_sandbox_scans_bounded_zip_members_for_x86_64_elf(tmp_path: Path) -> None:
+    dist = tmp_path / "distfiles" / "release"
+    dist.mkdir(parents=True)
+    binary = bytearray(64)
+    binary[:4] = b"\x7fELF"
+    binary[4:6] = b"\x02\x01"
+    binary[18:20] = (62).to_bytes(2, "little")
+    archive = dist / "pwn.zip"
+    with zipfile.ZipFile(archive, "w") as handle:
+        handle.writestr("bin/chall", binary)
+
+    class Images:
+        async def list(self):
+            return [{"RepoTags": [
+                "fuckingoffensive-sandbox:latest",
+                "fuckingoffensive-sandbox-qemu:latest",
+            ]}]
+
+        async def inspect(self, reference):
+            return {"Config": {"Labels": {}}}
+
+    class Docker:
+        images = Images()
+
+    async def scenario() -> None:
+        selected = await select_sandbox_image(
+            Docker(), "auto", str(tmp_path), category="Pwn", daemon_arch="arm64"
+        )
+        assert selected.binary_architectures == ("x86_64",)
+        assert selected.needs_qemu is True
+        assert selected.image == "fuckingoffensive-sandbox-qemu"
+
+    asyncio.run(scenario())
+
+
+def test_auto_sandbox_scans_one_nested_zip_level(tmp_path: Path) -> None:
+    dist = tmp_path / "distfiles"
+    dist.mkdir()
+    binary = bytearray(64)
+    binary[:4] = b"\x7fELF"
+    binary[4:6] = b"\x02\x01"
+    binary[18:20] = (62).to_bytes(2, "little")
+    nested = io.BytesIO()
+    with zipfile.ZipFile(nested, "w") as inner:
+        inner.writestr("nested/chall", binary)
+    with zipfile.ZipFile(dist / "outer.zip", "w") as outer:
+        outer.writestr("release/inner.zip", nested.getvalue())
+
+    class Images:
+        async def list(self):
+            return [{"RepoTags": [
+                "fuckingoffensive-sandbox:latest",
+                "fuckingoffensive-sandbox-qemu:latest",
+            ]}]
+
+        async def inspect(self, reference):
+            return {"Config": {"Labels": {}}}
+
+    class Docker:
+        images = Images()
+
+    async def scenario() -> None:
+        selected = await select_sandbox_image(
+            Docker(), "auto", str(tmp_path), category="Pwn", daemon_arch="arm64"
+        )
+        assert selected.binary_architectures == ("x86_64",)
+        assert selected.needs_qemu is True
+
+    asyncio.run(scenario())
+
+
+def test_auto_sandbox_bounds_zip_preflight(tmp_path: Path) -> None:
+    dist = tmp_path / "distfiles"
+    dist.mkdir()
+    archive = dist / "many.zip"
+    with zipfile.ZipFile(archive, "w") as handle:
+        for index in range(300):
+            handle.writestr(f"file-{index}.txt", b"x")
+
+    class Images:
+        async def list(self):
+            return [{"RepoTags": ["fuckingoffensive-sandbox:latest"]}]
+
+    class Docker:
+        images = Images()
+
+    async def scenario() -> None:
+        selected = await select_sandbox_image(
+            Docker(), "auto", str(tmp_path), category="Misc", daemon_arch="arm64"
+        )
+        assert selected.archive_scan_limited is True
+        assert "archive preflight" in selected.reason
+
+    asyncio.run(scenario())
+
+
+def test_auto_sandbox_records_malformed_zip_preflight(tmp_path: Path) -> None:
+    dist = tmp_path / "distfiles"
+    dist.mkdir()
+    (dist / "broken.zip").write_bytes(b"not a zip")
+
+    class Images:
+        async def list(self):
+            return [{"RepoTags": ["fuckingoffensive-sandbox:latest"]}]
+
+    class Docker:
+        images = Images()
+
+    async def scenario() -> None:
+        selected = await select_sandbox_image(
+            Docker(), "auto", str(tmp_path), category="Misc", daemon_arch="arm64"
+        )
+        assert selected.binary_architectures == ()
+        assert selected.archive_scan_limited is True
+        assert "archive preflight" in selected.reason
 
     asyncio.run(scenario())
 

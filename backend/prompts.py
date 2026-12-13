@@ -19,6 +19,9 @@ class ChallengeMeta:
     value: int = 0
     description: str = ""
     tags: list[str] = field(default_factory=list)
+    # Preserve CTFd's explicit difficulty instead of forcing callers to infer
+    # it from a platform-specific tag.
+    difficulty: int | float | str | None = None
     connection_info: str = ""
     connection_mode: str = ""
     hints: list[dict[str, Any]] = field(default_factory=list)
@@ -34,6 +37,7 @@ class ChallengeMeta:
             value=data.get("value", 0),
             description=data.get("description", ""),
             tags=data.get("tags", []),
+            difficulty=data.get("difficulty"),
             connection_info=data.get("connection_info", ""),
             connection_mode=data.get("connection_mode", ""),
             hints=data.get("hints", []),

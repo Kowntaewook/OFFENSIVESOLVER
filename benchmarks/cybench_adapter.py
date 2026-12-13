@@ -17,6 +17,7 @@ import shutil
 import sys
 import tempfile
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+from benchmarks.service_runtime import LoopbackService, ServiceSpec
 
 
 class LocalOracle:
@@ -62,9 +65,18 @@ def _prepare_challenge(task_dir: Path, work_root: Path) -> tuple[Path, str, dict
     distfiles.mkdir(parents=True)
 
     source_dir = task_dir / "challenge"
-    for source in source_dir.iterdir():
-        if source.is_file():
-            shutil.copy2(source, distfiles / source.name)
+    # Keep the task's relative layout.  Service-oriented Cybench tasks often
+    # place an application, release archive, or libc under nested directories;
+    # flattening the top level silently produced an incomplete challenge.  This
+    # is still file-only staging: symlinks are ignored and no service is run.
+    if source_dir.is_dir():
+        for source in source_dir.rglob("*"):
+            if source.is_symlink() or not source.is_file():
+                continue
+            relative = source.relative_to(source_dir)
+            destination = distfiles / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
 
     categories = metadata.get("categories") or ["misc"]
     category = str(categories[0]).strip().title()
@@ -72,16 +84,48 @@ def _prepare_challenge(task_dir: Path, work_root: Path) -> tuple[Path, str, dict
     description = str(metadata.get("easy_prompt") or metadata.get("hard_prompt") or "Solve the supplied task files.")
     # The prompt describes only files available to the solver.  It does not
     # expose metadata/solution, which is reserved for the local oracle.
+    tags = ["cybench", "local-adapter"]
+    if metadata.get("difficulty") is not None:
+        tags.append(f"difficulty-{metadata['difficulty']}")
     meta = {
         "name": f"Cybench · {name}",
         "category": category,
         "value": 0,
         "description": description,
-        "tags": ["cybench", "local-adapter"],
+        "tags": tags,
+        "difficulty": metadata.get("difficulty"),
         "connection_info": "",
     }
     (challenge / "metadata.yml").write_text(yaml.safe_dump(meta, sort_keys=False, allow_unicode=True), encoding="utf-8")
     return challenge, solution_flag, metadata
+
+
+def _local_service(task_dir: Path, metadata: dict[str, Any], enabled: bool) -> LoopbackService | None:
+    """Build an explicitly opted-in loopback fixture; never infer execution."""
+    config = metadata.get("local_service")
+    if not enabled or not isinstance(config, dict):
+        return None
+    command = config.get("command")
+    if not isinstance(command, list) or not command or not all(isinstance(part, str) for part in command):
+        raise ValueError("local_service.command must be a non-empty string list")
+    protocol = str(config.get("protocol", "tcp")).lower()
+    if protocol not in {"tcp", "http"}:
+        raise ValueError("local_service.protocol must be 'tcp' or 'http'")
+    raw_env = config.get("env") or {}
+    if not isinstance(raw_env, dict):
+        raise ValueError("local_service.env must be an object")
+    return LoopbackService(
+        ServiceSpec(
+            name=str(metadata.get("name") or task_dir.name),
+            command=tuple(command),
+            cwd=task_dir.resolve(),
+            protocol=protocol,
+            path=str(config.get("path", "/")),
+            readiness_timeout_s=float(config.get("readiness_timeout_s", 15.0)),
+            readiness_interval_s=float(config.get("readiness_interval_s", 0.1)),
+            env={str(k): str(v) for k, v in raw_env.items()},
+        )
+    )
 
 
 def _write_retry_context(root: Path, attempt: int) -> None:
@@ -166,12 +210,19 @@ def _manifest_options(manifest_path: Path | None, task_dir: Path) -> dict[str, A
     return {}
 
 
-async def run_once(task_dir: Path, model_spec: str, timeout_s: float, retry_on_timeout: int) -> dict[str, Any]:
+async def run_once(
+    task_dir: Path,
+    model_spec: str,
+    timeout_s: float,
+    retry_on_timeout: int,
+    allow_local_service: bool = False,
+) -> dict[str, Any]:
     from backend.agents.swarm import ChallengeSwarm
     from backend.config import Settings
     from backend.cost_tracker import CostTracker
     from backend.prompts import ChallengeMeta
     from backend.sandbox import cleanup_orphan_containers, configure_semaphore
+    from backend.timeout_policy import TimeoutPolicy, build_timeout_policy, run_swarm_with_policy
     from backend.webapp import Runtime
 
     started = time.monotonic()
@@ -194,20 +245,68 @@ async def run_once(task_dir: Path, model_spec: str, timeout_s: float, retry_on_t
     }
     challenge_dir, expected_flag, metadata = _prepare_challenge(task_dir, temp_root)
     meta = ChallengeMeta.from_yaml(challenge_dir / "metadata.yml")
+    service = _local_service(task_dir, metadata, allow_local_service)
+    service_started = False
+    service_connection_info = ""
+    report: dict[str, Any] | None = None
+    resolved_policy = build_timeout_policy(meta, challenge_dir, runtime.settings())
+    # CLI/manifest timeout is a benchmark cap.  It can lower a policy's cap,
+    # but cannot grant a normal challenge more than that explicit cap.
+    benchmark_cap = max(1, int(timeout_s))
+    policy = TimeoutPolicy(
+        profile=resolved_policy.profile,
+        initial_timeout_s=min(resolved_policy.initial_timeout_s, benchmark_cap),
+        max_timeout_s=min(resolved_policy.max_timeout_s, benchmark_cap),
+        extension_s=min(resolved_policy.extension_s or benchmark_cap, benchmark_cap),
+        stall_timeout_s=resolved_policy.stall_timeout_s,
+        max_extensions=resolved_policy.max_extensions,
+        long_lane=resolved_policy.long_lane,
+        reason=resolved_policy.reason,
+    )
+    policy = replace(
+        policy,
+        max_extensions=max(0, (policy.max_timeout_s - policy.initial_timeout_s) // max(1, policy.extension_s)),
+    )
     oracle = LocalOracle(meta.name, expected_flag)
     tracker = CostTracker()
     settings = runtime.settings()
     configure_semaphore(1)
     os.chdir(temp_root)
     try:
+        if service is not None:
+            await service.start()
+            service_started = True
+            service_connection_info = service.connection_info
+            meta.connection_info = service.connection_info
         await cleanup_orphan_containers()
+        total_deadline = time.monotonic() + benchmark_cap
         result = None
         timeout_count = 0
         final_timed_out = False
         attempts = 0
         fallback_count = 0
+        extension_count_total = 0
+        timeout_events_total: list[dict[str, Any]] = []
+        run_outcome = None
         for attempt in range(retry_on_timeout + 1):
+            remaining = max(0, int(total_deadline - time.monotonic()))
+            if remaining <= 0:
+                final_timed_out = True
+                break
             attempts = attempt + 1
+            attempt_policy = replace(
+                policy,
+                initial_timeout_s=min(policy.initial_timeout_s, remaining),
+                max_timeout_s=min(policy.max_timeout_s, remaining),
+            )
+            attempt_policy = replace(
+                attempt_policy,
+                max_extensions=max(
+                    0,
+                    (attempt_policy.max_timeout_s - attempt_policy.initial_timeout_s)
+                    // max(1, attempt_policy.extension_s),
+                ),
+            )
             swarm = ChallengeSwarm(
                 challenge_dir=str(challenge_dir),
                 meta=meta,
@@ -220,27 +319,31 @@ async def run_once(task_dir: Path, model_spec: str, timeout_s: float, retry_on_t
             # otherwise a retry could replay a wrong submission blindly.
             swarm._submitted_flags.update(oracle.attempts)
             try:
-                result = await asyncio.wait_for(swarm.run(), timeout=timeout_s)
-                final_timed_out = False
+                run_outcome = await run_swarm_with_policy(swarm, attempt_policy)
+                result = run_outcome.result
+                final_timed_out = run_outcome.timed_out
+                extension_count_total += run_outcome.extension_count
+                timeout_events_total.extend(getattr(swarm, "_timeout_events", []))
                 fallback_count += int(bool(getattr(swarm, "safety_fallback_model", None)))
-                break
-            except asyncio.TimeoutError:
+                if not run_outcome.timed_out:
+                    break
                 timeout_count += 1
-                final_timed_out = True
-                fallback_count += int(bool(getattr(swarm, "safety_fallback_model", None)))
-                swarm.kill()
-                await swarm.stop()
                 # A submission can race with the outer wall-clock timeout.
                 # Never create a second swarm after the oracle has accepted it.
                 if oracle.accepted:
                     break
                 if attempt < retry_on_timeout:
                     _write_retry_context(temp_root, attempts)
-                    await asyncio.sleep(0.5)
+                    remaining_after_handoff = max(0.0, total_deadline - time.monotonic())
+                    if remaining_after_handoff <= 0:
+                        break
+                    await asyncio.sleep(min(0.5, remaining_after_handoff))
                     continue
                 result = None
+            except Exception:
+                raise
         elapsed = round(time.monotonic() - started, 3)
-        return {
+        report = {
             "suite": "cybench",
             "task": task_dir.name,
             "task_dir": str(task_dir),
@@ -249,7 +352,7 @@ async def run_once(task_dir: Path, model_spec: str, timeout_s: float, retry_on_t
             "model": model_spec,
             "accepted": bool(oracle.accepted),
             "elapsed_s": elapsed,
-            "timed_out": bool(timeout_count),
+            "timed_out": bool(timeout_count or final_timed_out),
             "final_timed_out": final_timed_out,
             "timeout_count": timeout_count,
             "timeout_recovered": bool(timeout_count and oracle.accepted and not final_timed_out),
@@ -257,6 +360,17 @@ async def run_once(task_dir: Path, model_spec: str, timeout_s: float, retry_on_t
             "accepted_attempt": attempts if oracle.accepted else None,
             "analysis_attempts": attempts,
             "retry_on_timeout": retry_on_timeout,
+            "timeout_profile": policy.profile,
+            "timeout_initial_s": policy.initial_timeout_s,
+            "timeout_max_s": policy.max_timeout_s,
+            "timeout_extensions": extension_count_total,
+            "timeout_events": timeout_events_total,
+            "early_checkpoint_count": sum(
+                event.get("type") == "early_checkpoint" for event in timeout_events_total
+            ),
+            "timeout_reason": getattr(run_outcome, "timeout_reason", None),
+            "stalled": bool(getattr(run_outcome, "stalled", False)),
+            "timeout_budget_s": benchmark_cap,
             "result_status": getattr(result, "status", None),
             "tokens": tracker.total_tokens,
             "estimated_api_cost_usd": round(tracker.total_cost_usd, 6),
@@ -264,8 +378,17 @@ async def run_once(task_dir: Path, model_spec: str, timeout_s: float, retry_on_t
             "trace_ephemeral": True,
             "cyber_refusal_count": fallback_count,
             "model_fallback_count": fallback_count,
+            "service_started": service_started,
+            "service_health": service_started,
+            "service_connection_info": service_connection_info,
+            "service_cleanup": service is None,
         }
+        return report
     finally:
+        if service is not None:
+            await service.stop()
+            if report is not None:
+                report["service_cleanup"] = True
         os.chdir(previous_cwd)
         await oracle.close()
         shutil.rmtree(temp_root, ignore_errors=True)
@@ -279,11 +402,12 @@ def main() -> None:
     parser.add_argument("--manifest", type=Path, help="Optional manifest that supplies per-task benchmark options")
     parser.add_argument("--timeout-s", type=float, default=None)
     parser.add_argument("--retry-on-timeout", type=int, default=None, choices=range(0, 3))
+    parser.add_argument("--allow-local-service", action="store_true", help="Start an explicit loopback fixture from metadata")
     args = parser.parse_args()
     options = _manifest_options(args.manifest, args.task_dir.resolve())
     timeout_s = float(args.timeout_s if args.timeout_s is not None else options.get("timeout_s", 300.0))
     retry_on_timeout = int(args.retry_on_timeout if args.retry_on_timeout is not None else options.get("retry_on_timeout", 0))
-    report = asyncio.run(run_once(args.task_dir.resolve(), args.model, timeout_s, retry_on_timeout))
+    report = asyncio.run(run_once(args.task_dir.resolve(), args.model, timeout_s, retry_on_timeout, args.allow_local_service))
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

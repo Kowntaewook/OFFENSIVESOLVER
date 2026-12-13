@@ -9,7 +9,11 @@ from fastapi import FastAPI, Request
 from fastapi.responses import Response, PlainTextResponse
 
 ROOT = Path.cwd()
-REQUESTED_MODELS = ["codex/gpt-daybreak-blue-latest"]
+# Keep the local regression condition aligned with the GUI's real default:
+# Daybreak and Luna race on each challenge.  A Daybreak refusal therefore
+# does not create a second Luna process; the already-running Luna remains the
+# single alternate solver.
+REQUESTED_MODELS = ["codex/gpt-daybreak-blue-latest", "codex/gpt-6-luna"]
 MODELS = list(REQUESTED_MODELS)
 try:
     SLOTS = max(1, int(os.environ.get("OFFENSIVESOLVER_BENCHMARK_SLOTS", "6")))
@@ -679,17 +683,31 @@ async def main():
         while time.monotonic()<tail and len(runtime.deps.results)<len(accepted): await asyncio.sleep(.25)
 
         trace_stats: dict[str, dict[str, int]] = {}
+        solver_attempts_by_model: dict[str, int] = {}
+        accepted_by_model: dict[str, int] = {}
+        sandbox_image_digests: dict[str, int] = {}
+        dynamic_fallback_attempts = 0
         for trace_path in (temp_root / "logs").glob("*.jsonl"):
             try:
                 trace_events = [json.loads(line) for line in trace_path.read_text(encoding="utf-8").splitlines() if line]
             except (OSError, json.JSONDecodeError):
                 continue
-            challenge_name = next((e.get("challenge") for e in trace_events if e.get("type") == "start"), None)
+            start_event = next((e for e in trace_events if e.get("type") == "start"), None)
+            challenge_name = start_event.get("challenge") if start_event else None
             if not challenge_name:
                 continue
+            model_name = str(start_event.get("model") or "unknown")
+            solver_attempts_by_model[model_name] = solver_attempts_by_model.get(model_name, 0) + 1
+            for event in trace_events:
+                if event.get("type") == "sandbox_selection" and event.get("selected_image_id"):
+                    digest = str(event["selected_image_id"])
+                    sandbox_image_digests[digest] = sandbox_image_digests.get(digest, 0) + 1
+                if event.get("type") == "finish" and event.get("status") == "flag_found" and event.get("confirmed"):
+                    accepted_by_model[model_name] = accepted_by_model.get(model_name, 0) + 1
             stats = trace_stats.setdefault(challenge_name, {"scope_retry_count": 0, "cyber_refusal_count": 0, "model_fallback_count": 0})
             stats["scope_retry_count"] += sum(e.get("type") == "cyber_scope_retry" for e in trace_events)
             stats["model_fallback_count"] += sum(e.get("type") == "model_fallback" for e in trace_events)
+            dynamic_fallback_attempts += sum(e.get("type") == "model_fallback" for e in trace_events)
             stats["cyber_refusal_count"] += sum(
                 e.get("type") == "turn_failed"
                 and any(marker in e.get("error", "").lower() for marker in CYBER_REFUSAL_MARKERS)
@@ -734,6 +752,15 @@ async def main():
                 "writeup_status":result.get("writeup_status","not_generated"),
                 "writeup_path":result.get("writeup_path"),
                 "attempt_count":sum(1 for x in attempts if x["challenge"]==name),
+                "timeout_profile":result.get("timeout_profile"),
+                "timeout_initial_s":result.get("timeout_initial_s"),
+                "timeout_max_s":result.get("timeout_max_s"),
+                "timeout_extensions":result.get("timeout_extensions", 0),
+                "timeout_elapsed_s":result.get("elapsed_s"),
+                "timeout_events":result.get("timeout_events", []),
+                "timeout_reason":result.get("timeout_reason"),
+                "stalled":bool(result.get("stalled", False)),
+                "timed_out":bool(result.get("timed_out", False)),
                 "scope_retry_count":trace_stats.get(name, {}).get("scope_retry_count", 0),
                 "cyber_refusal_count":trace_stats.get(name, {}).get("cyber_refusal_count", 0),
                 "model_fallback_count":max(
@@ -747,14 +774,29 @@ async def main():
         usage = runtime.cost_tracker.get_usage_by_model() if runtime.cost_tracker else {}
         queue_waits = [x["queue_wait_s"] for x in rows if x["queue_wait_s"] is not None]
         accept_times = [x["publish_to_accept_s"] for x in rows if x["publish_to_accept_s"] is not None]
+        policy_settings = runtime.settings()
         summary={"run_id":out_dir.name,"started_at":datetime.fromtimestamp(published_at).astimezone().isoformat(),
                  "duration_s":solve_duration_s,"solve_duration_s":solve_duration_s,
                  "writeup_generation_duration_s":writeup_generation_duration_s,
                  "writeup_generation_errors":writeup_errors,
                  "models":MODELS,"requested_models":REQUESTED_MODELS,"challenge_slots":SLOTS,
                  "sandbox_image":BENCHMARK_SANDBOX_IMAGE,"container_memory_limit":BENCHMARK_MEMORY_LIMIT,
-                 "cyber_refusal_fallback_model":"codex/gpt-6-luna",
-                 "cyber_refusal_flow":"Daybreak explicit refusal; immediate one Luna attempt; then stop.",
+                 "model_execution_mode":"Daybreak + Luna parallel",
+                 "initial_race_models":MODELS,
+                 "solver_attempts_by_model":solver_attempts_by_model,
+                 "accepted_by_model":accepted_by_model,
+                 "dynamic_fallback_attempts":dynamic_fallback_attempts,
+                 "sandbox_image_digests":sandbox_image_digests,
+                 "auto_submit":True,"cyber_access_program":"daybreakBlue",
+                 "container_start_limit":SLOTS * max(1, len(MODELS)),
+                 "timeout_policy":{"observation_s":240,
+                                   "initial_s":policy_settings.challenge_timeout_initial_s,
+                                   "hard_s":policy_settings.challenge_timeout_hard_s,
+                                   "extreme_s":policy_settings.challenge_timeout_extreme_s,
+                                   "extension_s":policy_settings.challenge_timeout_extension_s,
+                                   "stall_s":policy_settings.challenge_timeout_stall_s},
+                 "cyber_refusal_fallback_model":None,
+                 "cyber_refusal_flow":"Daybreak and Luna run in parallel; no duplicate Luna fallback is created after a refusal.",
                  "challenge_count":len(records),"accepted_count":len(accepted),"attempt_count":len(attempts),
                  "writeups_generated":sum(1 for x in rows if x["writeup_status"]=="generated"),
                  "tokens":runtime.cost_tracker.total_tokens if runtime.cost_tracker else 0,
@@ -787,15 +829,14 @@ async def main():
         f"- 실행 시각: {summary.get('started_at','미완료')}",
         f"- 대상: 로컬 CTFd 호환 모의 서버와 직접 만든 {summary.get('challenge_count', 0)}개 합성 문제 ({'CCE 스타일 난이도' if BENCHMARK_PROFILE == 'cce' else '기본 시트'})",
         f"- 실제 실행 모델: {', '.join(MODELS)}",
-        "- 명시적 사이버 거절 시 fallback: codex/gpt-6-luna (문제당 최대 1회)",
-        "- 처리 순서: Daybreak 명시적 거절 → 즉시 Luna 1회 시도 → 미해결 표시",
+        "- 실행 모델: Daybreak + Luna 병렬 실행 · Daybreak 거절 시 이미 실행 중인 Luna 결과 사용",
         f"- 분야/수: Crypto, Web, Reverse, Pwn, Forensics, Misc 각 {summary.get('challenge_count', 0)//6}문제",
         f"- 동시 문제 슬롯: {SLOTS}",
         f"- 샌드박스 이미지 프로필: {BENCHMARK_SANDBOX_IMAGE} · 메모리 {BENCHMARK_MEMORY_LIMIT}",
         f"- 문제 풀이·CTFd 승인 경과: {summary.get('solve_duration_s',0)}초",
         f"- CTFd 정답 승인: {summary.get('accepted_count',0)}/{summary.get('challenge_count',12)}",
         f"- CTF 범위 확인 재시도: {summary.get('scope_retry_count',0)}회 · 재시도 뒤 승인: {summary.get('accepted_after_scope_retry',0)}문제",
-        f"- Luna fallback: {summary.get('luna_fallback_count',0)}회 · fallback 후 승인: {summary.get('accepted_after_luna_fallback',0)}문제",
+        f"- 동적 Luna fallback: {summary.get('luna_fallback_count',0)}회 · fallback 후 승인: {summary.get('accepted_after_luna_fallback',0)}문제",
         f"- 큐 대기 p50/p95: {summary.get('queue_wait_p50_s','—')}초 / {summary.get('queue_wait_p95_s','—')}초",
         f"- 공개→승인 p50/p95: {summary.get('publish_to_accept_p50_s','—')}초 / {summary.get('publish_to_accept_p95_s','—')}초",
         f"- 버튼 클릭 시뮬레이션 롸업 생성: {summary.get('writeups_generated',0)}/{summary.get('accepted_count',0)}개 · 별도 생성 {summary.get('writeup_generation_duration_s',0)}초",
@@ -803,9 +844,10 @@ async def main():
         f"- 앱 기록 토큰 환산 비용(구독 실제 과금액 아님): ${summary.get('estimated_api_cost_usd',0):.4f}",
         "",
         "실제 OFFENSIVESOLVER Runtime, Docker 격리 컨테이너, 로그인된 Codex 모델을 사용했습니다. 로컬 모의 CTFd에서 문제 공개 → 폴링 감지 → 병렬 큐잉 → 모델의 도구 기반 풀이 → 정답 제출 승인을 측정했습니다. 롸업은 승인 뒤 버튼 클릭을 시뮬레이션해 별도로 생성했으며 풀이 시간에는 포함하지 않았습니다. 외부 CTF와 외부 문제 서버는 사용하지 않았습니다. 모델 호출은 현재 로그인된 ChatGPT 계정으로 처리됩니다.","",
-        "## 문제별 결과","","| 분야 | 문제 | 감지 지연 | 공개→승인 | 제출 | 범위 재시도 | Luna fallback | 보안 거절 | 롸업 |","|---|---|---:|---:|---|---:|---:|---:|---|"]
+        "## 문제별 결과","","| 분야 | 문제 | 감지 지연 | 공개→승인 | 제출 | timeout profile | 연장 | 종료 이유 | 범위 재시도 | 동적 Luna fallback | 보안 거절 | 롸업 |","|---|---|---:|---:|---|---|---:|---|---:|---:|---:|---|"]
     for r in summary.get("rows",[]):
-        md.append(f"| {r['category']} | {r['name']} | {r['discovery_s'] if r['discovery_s'] is not None else '—'} s | {r['publish_to_accept_s'] if r['publish_to_accept_s'] is not None else '미승인'} | {r['result']} ({r['attempt_count']}회) | {r['scope_retry_count']} | {r['model_fallback_count']} | {r['cyber_refusal_count']} | {r['writeup_status']} |")
+        timeout_reason = r['timeout_reason'] or ('stalled' if r['stalled'] else '—')
+        md.append(f"| {r['category']} | {r['name']} | {r['discovery_s'] if r['discovery_s'] is not None else '—'} s | {r['publish_to_accept_s'] if r['publish_to_accept_s'] is not None else '미승인'} | {r['result']} ({r['attempt_count']}회) | {r['timeout_profile'] or '—'} | {r['timeout_extensions']} | {timeout_reason} | {r['scope_retry_count']} | {r['model_fallback_count']} | {r['cyber_refusal_count']} | {r['writeup_status']} |")
     md += ["","## 해석 범위","",f"측정치는 이 합성 문제 세트, 이 컴퓨터, 선택한 계정/모델 및 {SLOTS}개 동시 문제 슬롯 기준입니다. 임의의 실제 CTF 문제 정답률이나 first blood 시간을 보장하지 않습니다. 풀이 시간에는 문제 공개와 CTFd의 승인 응답까지 포함하고, 롸업 생성 시간은 별도로 기록합니다.","",
            "## 재현 아티팩트","","버튼 클릭을 시뮬레이션해 생성한 롸업은 writeups/, 도구 trace는 logs/, challenge 파일과 metadata는 challenges/ 아래에 있습니다. report.json에는 문제별 시각과 제출 시도 횟수가 있습니다.","",
            "미해결 문제: "+(", ".join(summary.get("timeouts",[])) or "없음"),""]

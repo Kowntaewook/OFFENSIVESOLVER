@@ -7,7 +7,10 @@ downloads or executes a new image while a challenge is running.
 
 from __future__ import annotations
 
+import io
+import os
 import platform
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -17,6 +20,16 @@ BASE_IMAGE = "fuckingoffensive-sandbox"
 QEMU_IMAGE = "fuckingoffensive-sandbox-qemu"
 GHIDRA_IMAGE = "fuckingoffensive-sandbox-ghidra"
 GHIDRA_QEMU_IMAGE = "fuckingoffensive-sandbox-ghidra-qemu"
+
+# Archive inspection is a read-only preflight. It never extracts or executes
+# an entry and is deliberately bounded so a zip bomb cannot delay image
+# selection.
+_MAX_SCAN_FILES = 512
+_MAX_SCAN_DEPTH = 3
+_MAX_ARCHIVE_DEPTH = 1
+_MAX_ARCHIVE_ENTRIES = 256
+_MAX_ARCHIVE_BYTES = 16 * 1024 * 1024
+_MAX_ARCHIVE_MEMBER_BYTES = 4 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -31,6 +44,7 @@ class SandboxSelection:
     binary_architectures: tuple[str, ...] = ()
     image_id: str = ""
     image_architecture: str = ""
+    archive_scan_limited: bool = False
 
 
 def _normalise_arch(value: str) -> str:
@@ -49,52 +63,152 @@ def _is_reverse_category(category: str) -> bool:
     return any(token in value for token in ("reverse", "reversing", "binary", "pwn", "exploitation"))
 
 
-def _binary_architectures(challenge_dir: str) -> set[str]:
-    """Detect native binary formats/architectures without executing files."""
+def _header_architectures(head: bytes) -> set[str]:
+    """Detect native binary formats/architectures from a bounded header."""
+    detected: set[str] = set()
+    if head[:2] == b"MZ":
+        detected.add("pe")
+        return detected
+    if head[:4] != b"\x7fELF" or len(head) < 20:
+        if head[:4] in {
+            b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf",
+            b"\xce\xfa\xed\xfe", b"\xcf\xfa\xed\xfe",
+        }:
+            detected.add("mach-o")
+        return detected
+    # e_machine is a 16-bit field at offset 18. Honour the ELF encoding
+    # marker so malformed inputs are not misclassified.
+    endian = "little" if head[5] == 1 else "big" if head[5] == 2 else ""
+    if not endian:
+        detected.add("unknown-elf")
+        return detected
+    machine = int.from_bytes(head[18:20], endian)
+    elf_class = head[4]
+    if machine == 62 and elf_class == 2:
+        detected.add("x86_64")
+    elif machine == 3:
+        detected.add("i386")
+    elif machine == 183:
+        detected.add("aarch64")
+    elif machine == 243:
+        detected.add("riscv")
+    else:
+        detected.add(f"elf-machine-{machine}")
+    return detected
+
+
+class _ArchiveBudget:
+    def __init__(self) -> None:
+        self.entries = 0
+        self.bytes_read = 0
+        self.limited = False
+
+    def reserve(self, size: int, compressed_size: int = 0) -> bool:
+        if self.entries >= _MAX_ARCHIVE_ENTRIES:
+            self.limited = True
+            return False
+        self.entries += 1
+        if size < 0 or size > _MAX_ARCHIVE_MEMBER_BYTES:
+            self.limited = True
+            return False
+        # A very high compression ratio is a useful cheap zip-bomb signal.
+        if compressed_size == 0 and size:
+            self.limited = True
+            return False
+        if compressed_size and size > compressed_size * 200:
+            self.limited = True
+            return False
+        if self.bytes_read + size > _MAX_ARCHIVE_BYTES:
+            self.limited = True
+            return False
+        self.bytes_read += size
+        return True
+
+
+def _scan_zip_blob(blob: bytes, depth: int, budget: _ArchiveBudget, detected: set[str]) -> None:
+    if depth > _MAX_ARCHIVE_DEPTH or len(blob) > _MAX_ARCHIVE_MEMBER_BYTES:
+        budget.limited = True
+        return
+    try:
+        with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+            _scan_zip_entries(archive, depth, budget, detected)
+    except (OSError, ValueError, zipfile.BadZipFile):
+        budget.limited = True
+
+
+def _scan_zip_entries(archive: zipfile.ZipFile, depth: int, budget: _ArchiveBudget, detected: set[str]) -> None:
+    try:
+        infos = archive.infolist()
+    except (OSError, ValueError, zipfile.BadZipFile):
+        budget.limited = True
+        return
+    for info in infos:
+        if info.is_dir() or info.filename.endswith("/"):
+            continue
+        # ZIP external attributes can mark symlinks. Never follow one.
+        if ((info.external_attr >> 16) & 0o170000) == 0o120000:
+            continue
+        if not budget.reserve(info.file_size, info.compress_size):
+            continue
+        try:
+            with archive.open(info, "r") as member:
+                head = member.read(64)
+                detected.update(_header_architectures(head))
+                if depth >= _MAX_ARCHIVE_DEPTH or not (
+                    head.startswith(b"PK") or info.filename.lower().endswith(".zip")
+                ):
+                    continue
+                payload = head + member.read(info.file_size - len(head))
+                if len(payload) == info.file_size:
+                    _scan_zip_blob(payload, depth + 1, budget, detected)
+        except (OSError, EOFError, RuntimeError, ValueError, zipfile.BadZipFile):
+            budget.limited = True
+
+
+def _scan_zip_path(path: Path, budget: _ArchiveBudget, detected: set[str]) -> None:
+    try:
+        with zipfile.ZipFile(path) as archive:
+            _scan_zip_entries(archive, 0, budget, detected)
+    except (OSError, ValueError, zipfile.BadZipFile):
+        budget.limited = True
+
+
+def _binary_scan(challenge_dir: str) -> tuple[set[str], bool]:
+    """Detect binaries in bounded nested directories and ZIP members."""
     dist = Path(challenge_dir) / "distfiles"
     if not dist.is_dir():
-        return set()
+        return set(), False
     detected: set[str] = set()
+    budget = _ArchiveBudget()
+    scanned_files = 0
     try:
-        files = (item for item in dist.iterdir() if item.is_file())
-        for item in files:
-            try:
-                with item.open("rb") as handle:
-                    head = handle.read(64)
-            except OSError:
-                continue
-            if head[:2] == b"MZ":
-                detected.add("pe")
-                continue
-            if head[:4] != b"\x7fELF" or len(head) < 20:
-                if head[:4] in {
-                    b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf",
-                    b"\xce\xfa\xed\xfe", b"\xcf\xfa\xed\xfe",
-                }:
-                    detected.add("mach-o")
-                continue
-            # e_machine is a 16-bit field at offset 18.  ELF files encountered
-            # in this project are overwhelmingly little-endian, but honour the
-            # data encoding marker so malformed inputs are not misclassified.
-            endian = "little" if head[5] == 1 else "big" if head[5] == 2 else ""
-            if not endian:
-                detected.add("unknown-elf")
-                continue
-            machine = int.from_bytes(head[18:20], endian)
-            elf_class = head[4]
-            if machine == 62 and elf_class == 2:
-                detected.add("x86_64")
-            elif machine == 3:
-                detected.add("i386")
-            elif machine == 183:
-                detected.add("aarch64")
-            elif machine == 243:
-                detected.add("riscv")
+        for root, dirs, files in os.walk(dist, followlinks=False):
+            depth = len(Path(root).relative_to(dist).parts)
+            if depth >= _MAX_SCAN_DEPTH:
+                dirs[:] = []
             else:
-                detected.add(f"elf-machine-{machine}")
+                dirs[:] = [name for name in dirs if not (Path(root) / name).is_symlink()]
+            for filename in files:
+                if scanned_files >= _MAX_SCAN_FILES:
+                    budget.limited = True
+                    break
+                item = Path(root) / filename
+                if item.is_symlink() or not item.is_file():
+                    continue
+                scanned_files += 1
+                try:
+                    with item.open("rb") as handle:
+                        head = handle.read(64)
+                    detected.update(_header_architectures(head))
+                    if head.startswith(b"PK") or item.suffix.lower() == ".zip":
+                        _scan_zip_path(item, budget, detected)
+                except OSError:
+                    continue
+            if scanned_files >= _MAX_SCAN_FILES:
+                break
     except OSError:
-        return set()
-    return detected
+        return detected, budget.limited
+    return detected, budget.limited
 
 
 async def _image_tags(docker: Any) -> set[str]:
@@ -177,7 +291,7 @@ async def select_sandbox_image(
     available = await _image_tags(docker)
     available_short = {tag.rsplit("@", 1)[0] for tag in available}
     arch = _normalise_arch(daemon_arch or platform.machine())
-    binary_arches = _binary_architectures(challenge_dir)
+    binary_arches, archive_scan_limited = _binary_scan(challenge_dir)
     binary = bool(binary_arches)
     needs_ghidra = _is_reverse_category(category) or binary
     # The shipped run-x86 wrapper only guarantees x86-64 user-mode emulation.
@@ -215,6 +329,8 @@ async def select_sandbox_image(
     else:
         image = BASE_IMAGE
         reason = "No known local image found; using default image name"
+    if archive_scan_limited:
+        reason += "; archive preflight bounded or malformed"
 
     return SandboxSelection(
         requested=requested,
@@ -225,4 +341,5 @@ async def select_sandbox_image(
         host_arch=arch,
         available_images=tuple(sorted(available_short)),
         binary_architectures=tuple(sorted(binary_arches)),
+        archive_scan_limited=archive_scan_limited,
     )

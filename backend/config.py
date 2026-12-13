@@ -45,6 +45,15 @@ class Settings(BaseSettings):
     # entire context window before the coordinator gets a chance to bump it.
     max_tool_steps_per_turn: int = 48
 
+    # Challenge-level adaptive wall-clock budgets.  These are shared by all
+    # models in a swarm, including a safety fallback; they are not per-model
+    # allowances.
+    challenge_timeout_initial_s: int = 300
+    challenge_timeout_hard_s: int = 900
+    challenge_timeout_extreme_s: int = 1200
+    challenge_timeout_extension_s: int = 300
+    challenge_timeout_stall_s: int = 180
+
     # Local-only auth helper. Excluded from model serialization and never persisted.
     chatgpt_plan_auth: Any = Field(default=None, exclude=True, repr=False)
     cyber_access_program: str = "daybreakBlue"

@@ -61,6 +61,11 @@ class ConfigInput(BaseModel):
     models: list[str] | None = None
     poll_interval_s: float | None = Field(default=None, ge=1, le=10)
     max_concurrent_challenges: StrictInt | None = Field(default=None, ge=1, le=48)
+    challenge_timeout_initial_s: StrictInt | None = Field(default=None, ge=60, le=3600)
+    challenge_timeout_hard_s: StrictInt | None = Field(default=None, ge=60, le=7200)
+    challenge_timeout_extreme_s: StrictInt | None = Field(default=None, ge=60, le=10800)
+    challenge_timeout_extension_s: StrictInt | None = Field(default=None, ge=30, le=1800)
+    challenge_timeout_stall_s: StrictInt | None = Field(default=None, ge=30, le=1800)
     sandbox_image: str | None = None
     auto_submit: bool | None = None
     coordinator_model: str | None = None
@@ -146,6 +151,11 @@ class Runtime:
             ollama_base_url=self.config.get("ollama_base_url") or "http://127.0.0.1:11434/v1",
             ollama_api_key=self.config.get("ollama_api_key") or "ollama",
             max_concurrent_challenges=self._max_concurrent_challenges(),
+            challenge_timeout_initial_s=int(self.config.get("challenge_timeout_initial_s", 300)),
+            challenge_timeout_hard_s=int(self.config.get("challenge_timeout_hard_s", 900)),
+            challenge_timeout_extreme_s=int(self.config.get("challenge_timeout_extreme_s", 1200)),
+            challenge_timeout_extension_s=int(self.config.get("challenge_timeout_extension_s", 300)),
+            challenge_timeout_stall_s=int(self.config.get("challenge_timeout_stall_s", 180)),
             container_memory_limit=self.config.get("container_memory_limit", "4g"),
             poll_interval_s=float(self.config.get("poll_interval_s", 1.5)),
             sandbox_image=self.config.get("sandbox_image", "auto"),
@@ -159,9 +169,14 @@ class Runtime:
         return {
             "ctfd_url": self.config.get("ctfd_url", ""),
             "ctfd_auth_mode": auth_mode,
-            "models": self.config.get("models", ["codex/gpt-6.1-terra", "codex/gpt-6-luna"]),
+            "models": self.config.get("models", ["codex/gpt-daybreak-blue-latest", "codex/gpt-6-luna"]),
             "poll_interval_s": self.config.get("poll_interval_s", 1.5),
             "max_concurrent_challenges": self._max_concurrent_challenges(),
+            "challenge_timeout_initial_s": self.config.get("challenge_timeout_initial_s", 300),
+            "challenge_timeout_hard_s": self.config.get("challenge_timeout_hard_s", 900),
+            "challenge_timeout_extreme_s": self.config.get("challenge_timeout_extreme_s", 1200),
+            "challenge_timeout_extension_s": self.config.get("challenge_timeout_extension_s", 300),
+            "challenge_timeout_stall_s": self.config.get("challenge_timeout_stall_s", 180),
             "sandbox_image": self.config.get("sandbox_image", "auto"),
             "auto_submit": bool(self.config.get("auto_submit", True)),
             "has_ctfd_token": bool(self.config.get("ctfd_token")),
@@ -284,6 +299,7 @@ class Runtime:
         assert self.ctfd and self.deps and self.poller
         queue: asyncio.Queue[str | None] = asyncio.Queue()
         queued: set[str] = set()
+        retry_tasks: set[asyncio.Task] = set()
 
         def enqueue(name: str) -> None:
             if name and name not in queued and name not in self.solved_names:
@@ -308,6 +324,7 @@ class Runtime:
                     continue
                 try:
                     self.queued.discard(name)
+                    retry_later = False
                     if name in self.solved_names:
                         continue
                     self.add_event(f"작업자 {worker_id:02} 시작 · {name} 문제 풀이")
@@ -316,6 +333,9 @@ class Runtime:
                         task = self.deps.swarm_tasks.get(name)
                         if task:
                             await task
+                    elif result.startswith(("At capacity", "Long lane at capacity")):
+                        retry_later = True
+                        self.add_event(f"긴 문제 슬롯 대기 · {name}", "INFO")
                     elif "already queued or running" not in result:
                         self.add_event(f"풀이 결과 · {name}: {result}", "WARNING")
                 except asyncio.CancelledError:
@@ -328,6 +348,18 @@ class Runtime:
                         self.pending.remove(name)
                     queued.discard(name)
                     queue.task_done()
+                    if retry_later and not self.stop_event.is_set() and name not in self.solved_names:
+                        async def retry_when_available(challenge_name: str) -> None:
+                            await asyncio.sleep(1.0)
+                            if not self.stop_event.is_set() and challenge_name not in self.solved_names:
+                                enqueue(challenge_name)
+
+                        retry_task = asyncio.create_task(
+                            retry_when_available(name),
+                            name=f"fao-retry-{name}",
+                        )
+                        retry_tasks.add(retry_task)
+                        retry_task.add_done_callback(retry_tasks.discard)
 
         workers = [asyncio.create_task(worker(i + 1), name=f"fao-worker-{i + 1}")
                    for i in range(self.deps.max_concurrent_challenges)]
@@ -344,6 +376,10 @@ class Runtime:
             for task in workers:
                 task.cancel()
             await asyncio.gather(*workers, return_exceptions=True)
+            for task in retry_tasks:
+                task.cancel()
+            await asyncio.gather(*retry_tasks, return_exceptions=True)
+            retry_tasks.clear()
 
     async def _run_coordinator(self) -> None:
         if not self.deps:
@@ -422,6 +458,7 @@ class Runtime:
                     "solved" if confirmed
                     else "queued" if name in self.pending
                     else "solving" if task and not task.done()
+                    else "timeout" if result.get("status") == "timeout"
                     else "blocked" if result.get("status") == "cyber_safety_refused"
                     else "fallback_failed" if result.get("status") == "fallback_failed"
                     else "open"
@@ -707,7 +744,13 @@ async def queue_challenge(payload: QueueInput) -> dict[str, Any]:
         raise HTTPException(409, "Start the watcher before queueing a challenge.")
     if payload.challenge_name not in runtime.challenge_index:
         raise HTTPException(404, "That challenge is not present in the configured CTFd instance.")
-    if payload.challenge_name in runtime.queued or payload.challenge_name in runtime.deps.swarms:
+    active_swarm = runtime.deps.swarms.get(payload.challenge_name)
+    active_task = runtime.deps.swarm_tasks.get(payload.challenge_name)
+    if payload.challenge_name in runtime.queued or (
+        active_swarm
+        and active_task
+        and not active_task.done()
+    ):
         raise HTTPException(409, "That challenge is already queued or running.")
     runtime.add_event(f"수동 대기열 추가 · {payload.challenge_name}")
     # The watcher loop is the only queue consumer; synthesize its standard intake event.

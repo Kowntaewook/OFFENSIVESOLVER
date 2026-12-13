@@ -320,6 +320,7 @@ class CTFdClient:
             "category": challenge.get("category", ""),
             "description": desc.strip(),
             "value": challenge.get("value", 0),
+            "difficulty": challenge.get("difficulty"),
             "connection_info": challenge.get("connection_info") or "",
             "connection_mode": challenge.get("connection_mode") or "",
             "tags": tags,

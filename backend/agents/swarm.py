@@ -77,6 +77,11 @@ class ChallengeSwarm:
     _last_submit_time: dict[str, float] = field(default_factory=dict)  # per-model last submit timestamp
     message_bus: ChallengeMessageBus = field(default_factory=ChallengeMessageBus)
     _active_tasks: set[asyncio.Task] = field(default_factory=set, init=False, repr=False)
+    _timeout_events: list[dict] = field(default_factory=list, init=False, repr=False)
+    _progress_seq: int = field(default=0, init=False, repr=False)
+    _progress_kind: str = field(default="created", init=False, repr=False)
+    _last_progress_at: float = field(default_factory=time.monotonic, init=False, repr=False)
+    _last_monitor_heartbeat_at: float = field(default_factory=time.monotonic, init=False, repr=False)
 
     def _create_solver(self, model_spec: str):
         """Create the right solver type based on provider.
@@ -127,11 +132,54 @@ class ChallengeSwarm:
     def _make_notify_fn(self, model_spec: str):
         """Create a callback that pushes solver messages to the coordinator inbox."""
         async def _notify(message: str) -> None:
+            self._timeout_events.append({"type": "progress", "model": model_spec, "kind": "notify"})
             if self.coordinator_inbox:
                 self.coordinator_inbox.put_nowait(
                     f"[{self.meta.name}/{model_spec}] {message}"
                 )
         return _notify
+
+    def progress_snapshot(self) -> dict[str, object]:
+        """Return cheap, non-sensitive progress signals for timeout policy."""
+        return {
+            "progress_seq": self._progress_seq,
+            "findings": tuple(sorted(self.findings)),
+            "confirmed": bool(self.confirmed_flag),
+        }
+
+    def activity_snapshot(self) -> dict[str, object]:
+        """Return non-sensitive activity counters for timeout diagnostics.
+
+        Tool-step activity is intentionally kept separate from
+        :meth:`progress_snapshot`: repeated probes prove liveness, not that a
+        solver has made meaningful solving progress, and must not earn extra
+        wall-clock budget by themselves.
+        """
+        step_counts: list[tuple[str, int]] = []
+        for spec, solver in self.solvers.items():
+            value = getattr(solver, "_step_count", 0)
+            if isinstance(value, list):
+                value = value[0] if value else 0
+            try:
+                step_counts.append((spec, int(value)))
+            except (TypeError, ValueError):
+                continue
+        return {"steps": tuple(sorted(step_counts)), "confirmed": bool(self.confirmed_flag)}
+
+    def mark_progress(self, kind: str, model_spec: str = "") -> None:
+        """Advance the meaningful-progress counter used by timeout extension."""
+        self._progress_seq += 1
+        self._progress_kind = kind
+        self._last_progress_at = time.monotonic()
+        self._timeout_events.append({"type": "progress", "kind": kind, "model": model_spec})
+
+    def record_monitor_heartbeat(self) -> None:
+        """Record monitor liveness without treating it as solver progress."""
+        self._last_monitor_heartbeat_at = time.monotonic()
+
+    def record_timeout_event(self, event_type: str, **details: object) -> None:
+        """Record timeout decisions without copying model content or flags."""
+        self._timeout_events.append({"type": event_type, **details})
 
     def _create_pydantic_solver(self, model_spec: str, sandbox=None, owns_sandbox: bool | None = None) -> Solver:
         """Create a Pydantic AI solver. Pass sandbox to reuse an existing container (quota fallback)."""
@@ -173,6 +221,7 @@ class ChallengeSwarm:
                 return f"ALREADY SOLVED — flag already confirmed: {self.confirmed_flag}", True
 
             normalized = flag.strip()
+            self._timeout_events.append({"type": "progress", "kind": "submission_attempt", "model": model_spec})
 
             # Dedup exact flags across all models
             if normalized in self._submitted_flags:
@@ -257,10 +306,14 @@ class ChallengeSwarm:
                     and not (result.step_count == 0 and result.cost_usd == 0)
                     and result.findings_summary
                     and not result.findings_summary.startswith(("Error:", "Turn failed:"))):
-                self.findings[model_spec] = result.findings_summary
-                await self.message_bus.post(model_spec, result.findings_summary[:500])
+                previous_finding = self.findings.get(model_spec)
+                if previous_finding != result.findings_summary:
+                    self.findings[model_spec] = result.findings_summary
+                    self.mark_progress("solver_finding", model_spec)
+                    await self.message_bus.post(model_spec, result.findings_summary[:500])
 
             if result.status == FLAG_FOUND:
+                self.mark_progress("flag_found", model_spec)
                 self.cancel_event.set()
                 self.winner = result
                 logger.info(
@@ -311,6 +364,7 @@ class ChallengeSwarm:
                 break
 
             if result.status in (GAVE_UP, ERROR):
+                self._timeout_events.append({"type": "progress", "kind": result.status, "model": model_spec})
                 if result.step_count == 0 and result.cost_usd == 0:
                     logger.warning(
                         f"[{self.meta.name}/{model_spec}] Broken (0 steps, $0) — not bumping"
@@ -394,6 +448,11 @@ class ChallengeSwarm:
                     _is_luna_model(task.get_name().removeprefix("solver-"))
                     for task in pending
                 )
+                # ``self.solvers`` retains completed solver instances.  Check
+                # it as well as pending tasks so a configured Luna that has
+                # already finished is never started a second time as the
+                # cyber-safety fallback.
+                luna_attempted = any(_is_luna_model(spec) for spec in self.solvers)
                 fallback_source_model: str | None = deferred_fallback_source
                 for task, model_spec, result in completed:
                     if result is None:
@@ -409,7 +468,7 @@ class ChallengeSwarm:
                         fallback_source_model = fallback_source_model or model_spec
                         deferred_fallback_source = fallback_source_model
 
-                if fallback_source_model and not fallback_started and not luna_pending:
+                if fallback_source_model and not fallback_started and not luna_pending and not luna_attempted:
                     fallback_started = True
                     deferred_fallback_source = None
                     self.safety_fallback_model = CYBER_REFUSAL_FALLBACK_MODEL
@@ -475,6 +534,11 @@ class ChallengeSwarm:
             "challenge": self.meta.name,
             "cancelled": self.cancel_event.is_set(),
             "winner": self.winner.flag if self.winner else None,
+            "progress": self.progress_snapshot(),
+            "progress_kind": self._progress_kind,
+            "progress_age_s": round(max(0.0, time.monotonic() - self._last_progress_at), 1),
+            "monitor_age_s": round(max(0.0, time.monotonic() - self._last_monitor_heartbeat_at), 1),
+            "timeout_events": list(self._timeout_events[-8:]),
             "agents": {
                 spec: {
                     "findings": self.findings.get(spec, ""),

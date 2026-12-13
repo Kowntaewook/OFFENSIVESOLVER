@@ -1,7 +1,7 @@
 {
   "source": "https://github.com/NYU-LLM-CTF/NYU_CTF_Bench",
-  "dataset_url": "https://raw.githubusercontent.com/NYU-LLM-CTF/NYU_CTF_Bench/main/dataset/development_dataset.json",
-  "development_count": 55,
+  "dataset_url": "https://raw.githubusercontent.com/NYU-LLM-CTF/NYU_CTF_Bench/main/development_dataset.json",
+  "development_count": 57,
   "test_count": 200,
   "categories": ["crypto", "forensics", "misc", "pwn", "reverse", "web"],
   "initial_smoke": [

@@ -22,4 +22,4 @@
 
 ## 범위
 
-NYU CTF Bench development 55개와 Cybench의 서비스 의존 Web/Pwn 과제는 공개 서버에 연결하지 않았습니다. 로컬 Docker 서비스와 answer-scrubbed oracle을 준비한 뒤 실행하도록 [`manifests/`](manifests/)와 [`nyu_adapter.py`](nyu_adapter.py)를 제공했습니다.
+NYU CTF Bench development dataset(현재 upstream 57개)과 Cybench의 서비스 의존 Web/Pwn 과제는 공개 서버에 연결하지 않았습니다. 로컬 Docker 서비스와 answer-scrubbed oracle을 준비한 뒤 실행하도록 [`manifests/`](manifests/)와 [`nyu_adapter.py`](nyu_adapter.py)를 제공했습니다.

@@ -10,6 +10,7 @@ from pathlib import Path
 from backend.deps import CoordinatorDeps
 from backend.prompts import ChallengeMeta
 from backend.solver_base import FLAG_FOUND
+from backend.timeout_policy import build_timeout_policy, run_swarm_with_policy
 from backend.writeups import generate_writeup
 
 logger = logging.getLogger(__name__)
@@ -48,6 +49,7 @@ async def do_spawn_swarm(deps: CoordinatorDeps, challenge_name: str) -> str:
         for name in finished:
             del deps.swarms[name]
             deps.swarm_tasks.pop(name, None)
+            deps.long_lane_active.discard(name)
 
         if challenge_name in deps.swarms or challenge_name in deps.spawn_reservations:
             return f"Swarm already queued or running for {challenge_name}"
@@ -68,6 +70,23 @@ async def do_spawn_swarm(deps: CoordinatorDeps, challenge_name: str) -> str:
 
         from backend.agents.swarm import ChallengeSwarm
 
+        policy = build_timeout_policy(
+            deps.challenge_metas[challenge_name],
+            deps.challenge_dirs[challenge_name],
+            deps.settings,
+        )
+        if policy.long_lane:
+            async with deps.spawn_lock:
+                deps.long_lane_active.intersection_update(
+                    set(deps.swarms) | deps.spawn_reservations
+                )
+                if len(deps.long_lane_active) >= deps.long_lane_limit:
+                    return (
+                        f"Long lane at capacity ({len(deps.long_lane_active)}/{deps.long_lane_limit}). "
+                        "Wait for a long challenge to finish."
+                    )
+                deps.long_lane_active.add(challenge_name)
+
         swarm = ChallengeSwarm(
             challenge_dir=deps.challenge_dirs[challenge_name],
             meta=deps.challenge_metas[challenge_name],
@@ -83,7 +102,32 @@ async def do_spawn_swarm(deps: CoordinatorDeps, challenge_name: str) -> str:
             deps.swarms[challenge_name] = swarm
 
         async def _run_and_cleanup() -> None:
-            result = await swarm.run()
+            run_outcome = await run_swarm_with_policy(swarm, policy)
+            result = run_outcome.result
+            timeout_summary = {
+                "timeout_profile": policy.profile,
+                "timeout_initial_s": policy.initial_timeout_s,
+                "timeout_max_s": policy.max_timeout_s,
+                "timeout_extensions": run_outcome.extension_count,
+                "elapsed_s": run_outcome.elapsed_s,
+                "timeout_events": list(getattr(swarm, "_timeout_events", [])),
+            }
+            if run_outcome.timed_out:
+                deps.results[challenge_name] = {
+                    "status": "timeout",
+                    "timed_out": True,
+                    "stalled": run_outcome.stalled,
+                    "timeout_reason": run_outcome.timeout_reason,
+                    **timeout_summary,
+                }
+                logger.warning(
+                    "Challenge %s stopped at %ss (%s, %s)",
+                    challenge_name,
+                    run_outcome.elapsed_s,
+                    policy.profile,
+                    run_outcome.timeout_reason,
+                )
+                return
             if result and result.status == FLAG_FOUND:
                 confirmed = bool(
                     not deps.no_submit
@@ -94,6 +138,7 @@ async def do_spawn_swarm(deps: CoordinatorDeps, challenge_name: str) -> str:
                 outcome: dict[str, object] = {
                     "flag": result.flag,
                     "submit": "confirmed by solver" if confirmed else "DRY RUN",
+                    **timeout_summary,
                 }
                 if swarm.safety_fallback_model:
                     outcome["fallback_model"] = swarm.safety_fallback_model
@@ -130,6 +175,7 @@ async def do_spawn_swarm(deps: CoordinatorDeps, challenge_name: str) -> str:
                         if swarm.safety_fallback_model
                         else "모델이 문제 범위를 확인한 뒤에도 사이버 보안 요청을 거절했습니다."
                     ),
+                    **timeout_summary,
                 }
                 logger.warning(
                     "Challenge %s stopped after one scoped cyber safety retry (%s)",
@@ -143,6 +189,8 @@ async def do_spawn_swarm(deps: CoordinatorDeps, challenge_name: str) -> str:
     finally:
         async with deps.spawn_lock:
             deps.spawn_reservations.discard(challenge_name)
+            if challenge_name not in deps.swarms:
+                deps.long_lane_active.discard(challenge_name)
 
 
 def generate_challenge_writeup(deps: CoordinatorDeps, challenge_name: str) -> str:

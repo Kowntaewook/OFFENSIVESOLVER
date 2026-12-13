@@ -17,16 +17,16 @@
       "id": "local-cce-18",
       "kind": "local_e2e",
       "description": "로컬 CCE급 합성 문제 18개, 6개 분야 각 3개",
-      "command": "OFFENSIVESOLVER_BENCHMARK_PROFILE=cce OFFENSIVESOLVER_BENCHMARK_CCE_ONLY=1 OFFENSIVESOLVER_BENCHMARK_SLOTS=8 python .local_e2e_benchmark.py"
+      "command": "OFFENSIVESOLVER_BENCHMARK_PROFILE=cce OFFENSIVESOLVER_BENCHMARK_CCE_ONLY=1 OFFENSIVESOLVER_BENCHMARK_SLOTS=8 OFFENSIVESOLVER_BENCHMARK_SANDBOX_IMAGE=auto OFFENSIVESOLVER_BENCHMARK_MEMORY_LIMIT=4g python .local_e2e_benchmark.py"
     },
     {
       "id": "nyu-development",
       "kind": "nyu_ctf_bench",
-      "description": "NYU CTF Bench development 55개 중 로컬 실행 가능한 과제부터 단계적으로 추가",
+      "description": "NYU CTF Bench development 57개 중 로컬 실행 가능한 과제부터 단계적으로 추가",
       "source": "https://github.com/NYU-LLM-CTF/NYU_CTF_Bench",
       "dataset": "development_dataset.json",
       "smoke_tasks": ["2013q-cry-csawpad"],
-      "full_count": 55,
+      "full_count": 57,
       "requires_local_services": true
     },
     {
@@ -41,7 +41,7 @@
       "kind": "local_e2e_category_subset",
       "description": "로컬 CCE급 문제 중 Web/Pwn/Reverse 9개",
       "categories": ["Web", "Pwn", "Reverse"],
-      "command": "OFFENSIVESOLVER_BENCHMARK_PROFILE=cce OFFENSIVESOLVER_BENCHMARK_CCE_ONLY=1 OFFENSIVESOLVER_BENCHMARK_CATEGORIES=Web,Pwn,Reverse OFFENSIVESOLVER_BENCHMARK_SLOTS=8 python .local_e2e_benchmark.py"
+      "command": "OFFENSIVESOLVER_BENCHMARK_PROFILE=cce OFFENSIVESOLVER_BENCHMARK_CCE_ONLY=1 OFFENSIVESOLVER_BENCHMARK_CATEGORIES=Web,Pwn,Reverse OFFENSIVESOLVER_BENCHMARK_SLOTS=8 OFFENSIVESOLVER_BENCHMARK_SANDBOX_IMAGE=auto OFFENSIVESOLVER_BENCHMARK_MEMORY_LIMIT=4g python .local_e2e_benchmark.py"
     }
   ]
 }

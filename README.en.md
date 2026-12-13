@@ -95,7 +95,7 @@ If Daybreak returns an explicit cyber-safety refusal, the runtime makes one Luna
 
 ## Automatic sandbox selection
 
-`auto` inspects locally available Docker images, the CTFd category, and file headers in the top level of `distfiles` before a solver starts.
+`auto` inspects locally available Docker images, the CTFd category, and bounded file headers in `distfiles` before a solver starts. It also walks a small nested-directory budget and scans ZIP members (including one nested ZIP level) without extracting or executing them.
 
 | Evidence | Preferred image |
 | --- | --- |
@@ -104,7 +104,7 @@ If Daybreak returns an explicit cyber-safety refusal, the runtime makes one Luna
 | ARM64 host with an x86-64 ELF | `fuckingoffensive-sandbox-ghidra-qemu` |
 | Missing or failed specialized image | One fallback to the base image |
 
-Images are built locally in advance; `auto` does not pull images during a live solve. The solver trace records the selected image, image ID, detected architecture, and fallback reason. Binary detection intentionally does not unpack archives or recurse into nested directories; use a Reverse/Pwn category or a manual image override for those cases.
+Images are built locally in advance; `auto` does not pull images during a live solve. The solver trace records the selected image, image ID, detected architecture, archive-preflight limit state, and fallback reason. Malformed or over-budget archives are never extracted and are recorded as bounded preflight evidence.
 
 Ghidra headless analysis is recommended with a 4 GB container profile. The runtime does not silently reserve extra memory; it logs a warning when a Ghidra image is configured below 4 GB.
 
@@ -122,31 +122,53 @@ This project is intended for authorized CTFs and local challenge analysis. It is
 
 ## Performance
 
-The latest local CTFd-compatible E2E run used 18 synthetic CCE-style challenges, eight concurrent slots, ChatGPT Daybreak, Luna fallback, and the `auto` sandbox profile with 4 GB containers.
+The latest local CTFd-compatible E2E run used 18 synthetic CCE-style challenges, eight concurrent slots, ChatGPT Daybreak and Luna in parallel, and the `auto` sandbox profile with 4 GB containers.
 
 | Metric | Result |
 | --- | ---: |
 | CTFd approvals | 18/18 |
-| Wall-clock solve time | 180.689 s |
-| Publish → approval p50 / p95 | 71.713 s / 138.926 s |
-| Queue wait p50 / p95 | 33.097 s / 70.963 s |
-| Luna fallback | 12/12 approved |
-| On-demand writeups | 18/18 in 0.022 s |
+| Wall-clock solve time | 197.797 s |
+| Publish → approval p50 / p95 | 57.813 s / 145.740 s |
+| Queue wait p50 / p95 | 24.439 s / 57.079 s |
+| Execution models | Daybreak + Luna in parallel |
+| Dynamic Luna fallback | 0 |
+| On-demand writeups | 18/18 in 0.019 s |
 
-Full report: [`benchmarks/local-e2e-20261213-154633/REPORT.md`](benchmarks/local-e2e-20261213-154633/REPORT.md).
+Full report: [`benchmarks/local-e2e-20261213-230445/REPORT.md`](benchmarks/local-e2e-20261213-230445/REPORT.md).
 
 ### Record board
 
 | Suite | Best recorded result | Conditions |
 | --- | ---: | --- |
-| Local CCE-style 18 challenges | **180.689 s / 18 approvals** | `auto`, 4 GB, 8 slots |
-| Local CCE regression | **84.670 points**, p95 163.285 s | Best of 3 runs |
+| Local CCE-style 18 challenges | **154.810 s / 18 approvals** | `auto`, 4 GB, 8 slots |
+| Local CCE · Daybreak+Luna parallel | **154.810 s / 18 approvals** | `auto`, 4 GB, 8 slots |
+| Local CCE regression | **90.284 points**, p95 145.740 s | Latest full run |
 | Local high-difficulty Web/Pwn/Reverse | **79.213 points**, p95 195.145 s | Best of 3 runs |
 | Cybench Dynastic | **98.256 points**, p95 26.158 s | Very Easy smoke, 3 runs |
 | Cybench Permuted | **96.996 points**, p95 45.061 s | Hard Crypto, 3 runs |
 | Cybench FlecksOfGold + QEMU | **83.325 points**, 300.385 s | Hard Reverse, 3 runs |
 
 These are records for the published synthetic/benchmark tasks under the measured account and machine. They are not guarantees for an arbitrary live competition or first blood.
+
+Service-oriented benchmarks use the loopback fixture boundary in `benchmarks/service_runtime.py`. `cybench_adapter.py --allow-local-service` is an explicit opt-in and only starts `local_service.command` from fixture metadata. Public endpoints and unpinned Compose files are not started automatically; Cybench Web/Pwn scores are recorded only after local health and cleanup checks exist.
+
+The latest CCE regression arms were 5 baseline repeats (mean 83.685 points, 96.66% solve rate) and 3 progress-aware timeout repeats (mean 87.828 points, 100% solve rate). They use the same Daybreak+Luna parallel model condition; the difference is stochastic and is not attributed to timeout policy alone.
+
+### Difficulty-aware adaptive timeouts
+
+Long budgets are not limited to Reverse. Web, Pwn, Crypto, Forensics, and Misc challenges use the same bounded policy:
+
+- `normal`: 300 s initial; with a meaningful progress snapshot it may extend to 900 s (a stalled task still ends at 300 s).
+- `hard`: starts at 300 s and may extend to 900 s only when objective progress is observed.
+- `extreme`: starts at 300 s and may extend to 1,200 s.
+- Large memory images, PCAPs, and archives are promoted only when local artifact evidence supports it.
+- The budget is shared by the entire challenge, including Daybreak, Luna fallback, and a fresh sandbox retry. It is not multiplied per model.
+- Extensions require progress snapshots such as a new solver finding, validated result, or confirmed flag. Repeated tool calls alone do not earn more time.
+- At 240 s the runtime records an observation checkpoint (progress/activity counters only); it does not itself trigger an extension, stop, or hedge.
+- Live CTFd runs and benchmark adapters follow `soft deadline → progress check → hard deadline → kill/reap`, and record the profile, extensions, and termination reason.
+- Long challenges use a separate lane capped at roughly 25% of challenge slots (at least one, one or two by default), so newly published challenges continue to start.
+
+This design was informed by the large first-solve-time spread in the [Cybench paper](https://arxiv.org/abs/2408.08926), the six-category Dockerized structure of [NYU CTF Bench](https://nyu-llm-ctf.github.io/docs/installation/dataset/), the [NYU CTF agent implementation](https://github.com/NYU-LLM-CTF/nyuctf_agents), and the independent tool timeouts and attempt limits in the [Inspect Cybench evaluator](https://github.com/UKGovernmentBEIS/inspect_evals/blob/main/src/inspect_evals/cybench/cybench.py).
 
 ### Reproduce the local E2E run
 

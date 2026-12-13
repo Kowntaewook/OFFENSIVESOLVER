@@ -336,8 +336,14 @@ class ScopedWebClient:
 
     def __init__(self, connection_info: str) -> None:
         self.connection_info = connection_info
+        origin = _challenge_origin(connection_info)
+        local_fixture = bool(origin and origin[1] in {"127.0.0.1", "localhost", "::1"})
         self.client = httpx.AsyncClient(
             verify=False, timeout=15.0, follow_redirects=False,
+            # A local benchmark service must not be routed through an
+            # operator/environment proxy. Public CTF origins retain the
+            # normal environment behaviour for compatibility.
+            trust_env=not local_fixture,
             headers={"User-Agent": "OFFENSIVESOLVER-CTF/0.1"},
         )
         self.history: list[dict[str, str | int]] = []

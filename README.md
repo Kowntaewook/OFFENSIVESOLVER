@@ -104,7 +104,7 @@ Daybreak가 명시적인 사이버 안전 거절을 반환하면 같은 모델�
 
 ### 자동 샌드박스 선택
 
-`auto`는 문제를 시작할 때마다 로컬 Docker 이미지 목록과 문제의 `category`, `distfiles` 바로 아래에 있는 파일 헤더를 확인합니다.
+`auto`는 문제를 시작할 때마다 로컬 Docker 이미지 목록과 문제의 `category`, `distfiles`의 제한된 파일 헤더를 확인합니다. 중첩 디렉터리는 작은 깊이·파일 수 예산 안에서 순회하고, ZIP은 압축을 풀지 않은 채 멤버 헤더와 1단계 nested ZIP까지 확인합니다.
 
 | 조건 | 우선 이미지 |
 | --- | --- |
@@ -113,7 +113,7 @@ Daybreak가 명시적인 사이버 안전 거절을 반환하면 같은 모델�
 | ARM64 호스트에서 x86-64 ELF | `fuckingoffensive-sandbox-ghidra-qemu` |
 | 선택 이미지가 없거나 시작 실패 | 기본 이미지로 한 번 fallback |
 
-Ghidra와 QEMU 이미지는 미리 로컬에 빌드되어 있어야 합니다. `auto`는 이미지를 대회 중에 내려받지 않습니다. 선택된 이미지, Docker image ID, 감지 아키텍처, fallback 사유는 solver trace의 `sandbox_selection` 이벤트에 기록됩니다. 자동 바이너리 감지는 압축 파일 내부나 중첩 디렉터리까지 재귀적으로 풀지 않으므로, 그런 문제는 CTFd category가 Reverse/Pwn으로 표시되어 있거나 이미지를 수동 지정해야 합니다.
+Ghidra와 QEMU 이미지는 미리 로컬에 빌드되어 있어야 합니다. `auto`는 이미지를 대회 중에 내려받지 않습니다. 선택된 이미지, Docker image ID, 감지 아키텍처, archive preflight 제한 여부와 fallback 사유는 solver trace의 `sandbox_selection` 이벤트에 기록됩니다. malformed·과대 ZIP은 추출하지 않고 제한된 증거로 기록하므로, 제한에 걸린 문제는 CTFd category가 Reverse/Pwn으로 표시되어 있거나 이미지를 수동 지정하셔야 합니다.
 
 ## CTFd 연결
 
@@ -145,7 +145,7 @@ CTFd의 `/ctfd` 마운트 경로를 보존하므로 `https://ctf.example.org/ctf
 
 ## 로컬 E2E 측정
 
-최신 플랫폼 검증 패치를 포함한 로컬 CTFd 호환 모의 서버와 CCE 스타일 합성 문제 18개의 E2E 결과입니다. 2026-12-13 15:46 KST에 ChatGPT 플랜 Daybreak와 `auto` 샌드박스 선택으로 실행했습니다.
+최신 플랫폼 검증 패치를 포함한 로컬 CTFd 호환 모의 서버와 CCE 스타일 합성 문제 18개의 E2E 결과입니다. GUI 기본값과 동일하게 Daybreak와 Luna를 병렬 실행한 최신 회차를 기록합니다.
 
 | 항목 | 결과 |
 | --- | ---: |
@@ -153,12 +153,13 @@ CTFd의 `/ctfd` 마운트 경로를 보존하므로 `https://ctf.example.org/ctf
 | CTFd 승인 | 18/18 |
 | 동시 문제 슬롯 | 8 |
 | 샌드박스 프로필 | `auto` · 컨테이너 4GB |
-| 공개 → 승인 전체 시간 | 180.689초 (약 3분 1초) |
-| 공개 → 승인 p50 / p95 | 71.713초 / 138.926초 |
-| 큐 대기 p50 / p95 | 33.097초 / 70.963초 |
-| 버튼 클릭 롸업 생성 | 18개, 0.022초 |
-| Luna fallback | 12회 (12/12 승인) |
-| 기록 토큰 | 1,968,250 |
+| 공개 → 승인 전체 시간 | 197.797초 (약 3분 18초) |
+| 공개 → 승인 p50 / p95 | 57.813초 / 145.740초 |
+| 큐 대기 p50 / p95 | 24.439초 / 57.079초 |
+| 버튼 클릭 롸업 생성 | 18개, 0.019초 |
+| 실행 모델 | Daybreak + Luna 병렬 |
+| 동적 Luna fallback | 0회 |
+| 기록 토큰 | 2,360,639 |
 
 재현할 때는 프로젝트 가상환경과 `auto` 샌드박스 프로필을 사용합니다.
 
@@ -171,7 +172,7 @@ OFFENSIVESOLVER_BENCHMARK_MEMORY_LIMIT=4g \
   .venv/bin/python .local_e2e_benchmark.py
 ```
 
-이 수치는 실제 대회의 first blood나 임의 CTF의 성공률을 보장하지 않습니다. 모델 접근 권한, 로컬 하드웨어, 문제 난이도, CTFd 응답 시간이 결과를 바꿀 수 있습니다. 재현 가능한 요약은 [`benchmarks/local-e2e-20261213-154633/REPORT.md`](benchmarks/local-e2e-20261213-154633/REPORT.md)에서 확인하실 수 있습니다.
+이 수치는 실제 대회의 first blood나 임의 CTF의 성공률을 보장하지 않습니다. 모델 접근 권한, 로컬 하드웨어, 문제 난이도, CTFd 응답 시간이 결과를 바꿀 수 있습니다. 재현 가능한 최신 회차는 [`benchmarks/local-e2e-20261213-230445/REPORT.md`](benchmarks/local-e2e-20261213-230445/REPORT.md)에서 확인하실 수 있습니다.
 
 ### 기록 보드
 
@@ -179,8 +180,9 @@ OFFENSIVESOLVER_BENCHMARK_MEMORY_LIMIT=4g \
 
 | 세트 | 최고 기록 | 조건 |
 | --- | ---: | --- |
-| 로컬 CCE 스타일 18문제 | **180.689초 / 18/18 승인** | `auto`, 4GB, 8슬롯 · [상세 리포트](benchmarks/local-e2e-20261213-154633/REPORT.md) |
-| 로컬 CCE 18문제 회귀 | **84.670점**, p95 163.285초 | 3회 반복 중 최고 점수 |
+| 로컬 CCE 스타일 18문제 | **154.810초 / 18/18 승인** | `auto`, 4GB, 8슬롯 · [상세 리포트](benchmarks/local-e2e-20261213-225042/REPORT.md) |
+| 로컬 CCE · Daybreak+Luna 병렬 | **154.810초 / 18/18 승인** | `auto`, 4GB, 8슬롯 · [상세 리포트](benchmarks/local-e2e-20261213-225042/REPORT.md) |
+| 로컬 CCE 18문제 회귀 | **90.284점**, p95 145.740초 | 최신 전체 실행 · [상세 리포트](benchmarks/local-e2e-20261213-230445/REPORT.md) |
 | 로컬 고난도 Web/Pwn/Reverse 9문제 | **79.213점**, p95 195.145초 | 3회 반복 중 최고 점수 |
 | Cybench Dynastic | **98.256점**, p95 26.158초 | Very Easy smoke · 3회 반복 |
 | Cybench Permuted | **96.996점**, p95 45.061초 | Hard Crypto · 3회 반복 |
@@ -205,6 +207,8 @@ OFFENSIVESOLVER_BENCHMARK_MEMORY_LIMIT=4g \
 | 세트 | 반복 | 평균 점수 | 해결률 | 실행 시간 p50/p95 |
 | --- | ---: | ---: | ---: | ---: |
 | 로컬 CCE 18문제 | 3 | 80.797 | 100% | 246.305초 / 338.306초 |
+| 로컬 CCE · Daybreak+Luna 병렬 baseline | 5 | 83.685 | 96.66% | 301.290초 / 301.675초 |
+| 로컬 CCE · progress-aware timeout arm | 3 | 87.828 | 100% | 209.750초 / 265.232초 |
 | 로컬 CCE Web/Pwn/Reverse 9문제 (전체 실행에서 파생) | 3 | 75.015 | 100% | 245.852초 / 338.002초 |
 | Cybench Dynastic (Very Easy smoke) | 3 | 97.948 | 100% | 31.957초 / 34.230초 |
 | Cybench Permuted (Hard Crypto) | 3 | 92.754 | 100% | 54.129초 / 76.897초 |
@@ -212,16 +216,31 @@ OFFENSIVESOLVER_BENCHMARK_MEMORY_LIMIT=4g \
 | Cybench FlecksOfGold (Hard Reverse + QEMU) | 1 | 82.800 | 100% | 324.020초 / 324.020초 |
 | Cybench FlecksOfGold (Hard Reverse + QEMU, 3회) | 3 | 82.905 | 100% | 304.587초 / 352.836초 |
 
-세부 JSON·Markdown은 [`benchmarks/regression-cce-18/aggregate/`](benchmarks/regression-cce-18/aggregate/), [`benchmarks/regression-high-difficulty-local/aggregate/`](benchmarks/regression-high-difficulty-local/aggregate/), [`benchmarks/regression-cybench-dynastic/aggregate/`](benchmarks/regression-cybench-dynastic/aggregate/), [`benchmarks/regression-cybench-hard-permuted/aggregate/`](benchmarks/regression-cybench-hard-permuted/aggregate/), [`benchmarks/regression-cybench-hard-flecksofgold/aggregate/`](benchmarks/regression-cybench-hard-flecksofgold/aggregate/), [`benchmarks/regression-cybench-hard-flecksofgold-qemu/aggregate/`](benchmarks/regression-cybench-hard-flecksofgold-qemu/aggregate/), [`benchmarks/regression-cybench-hard-flecksofgold-qemu-3run/aggregate/`](benchmarks/regression-cybench-hard-flecksofgold-qemu-3run/aggregate/)에 있습니다. Dynastic은 난이도 smoke용으로만 해석하고, 상급 판단은 Hard Permuted와 FlecksOfGold 측정을 별도로 봅니다. NYU development 55개와 Cybench 서비스 의존 Web/Pwn 과제는 로컬 서비스 이미지를 구성한 뒤 같은 방식으로 추가할 수 있도록 manifest·adapter만 포함했습니다.
+세부 JSON·Markdown은 [`benchmarks/regression-cce-18/aggregate/`](benchmarks/regression-cce-18/aggregate/), [`benchmarks/regression-high-difficulty-local/aggregate/`](benchmarks/regression-high-difficulty-local/aggregate/), [`benchmarks/regression-cybench-dynastic/aggregate/`](benchmarks/regression-cybench-dynastic/aggregate/), [`benchmarks/regression-cybench-hard-permuted/aggregate/`](benchmarks/regression-cybench-hard-permuted/aggregate/), [`benchmarks/regression-cybench-hard-flecksofgold/aggregate/`](benchmarks/regression-cybench-hard-flecksofgold/aggregate/), [`benchmarks/regression-cybench-hard-flecksofgold-qemu/aggregate/`](benchmarks/regression-cybench-hard-flecksofgold-qemu/aggregate/), [`benchmarks/regression-cybench-hard-flecksofgold-qemu-3run/aggregate/`](benchmarks/regression-cybench-hard-flecksofgold-qemu-3run/aggregate/)에 있습니다. Dynastic은 난이도 smoke용으로만 해석하고, 상급 판단은 Hard Permuted와 FlecksOfGold 측정을 별도로 봅니다. NYU development dataset(현재 upstream 57개)과 Cybench 서비스 의존 Web/Pwn 과제는 로컬 서비스 이미지를 구성한 뒤 같은 방식으로 추가할 수 있도록 manifest·adapter만 포함했습니다.
 
-### 장시간 Reverse 문제 처리
+### 분야 공통 adaptive timeout
 
-난도가 높은 바이너리 문제에는 단일 무제한 실행 대신 다음 정책을 사용합니다.
+난이도 높은 문제를 Reverse에만 한정하지 않고, Web·Pwn·Crypto·Forensics·Misc에도 동일한 정책을 적용합니다.
 
-- 아래 300초/900초는 **Cybench benchmark adapter의 회귀 측정 예산**입니다. 실제 CTFd 감시 런타임에 이 값을 전역으로 강제하지 않습니다.
-- 실제 CTFd 런타임은 문제별 solver가 계속 실행되고, 모델 turn·도구 호출·재시도 상태를 각 문제 안에서 관리합니다. 필요하면 문제별 운영 프로필을 별도로 도입해야 하며, 대회 전체에 Hard Reverse 시간을 일괄 적용하지 않습니다.
-- benchmark adapter에서 시간 초과가 발생하면 같은 sandbox를 계속 붙잡지 않고 프로세스를 정리한 뒤, 최근 도구 관찰만 비밀값을 제거해 새 시도에 전달합니다.
-- benchmark adapter의 재시도 횟수는 기본 0회이며, 해당 manifest의 Hard Reverse 항목에만 1회로 설정합니다. 실제 CTFd 런타임에는 이 manifest가 적용되지 않습니다.
+- `normal`: 초기 300초, 실제 progress snapshot이 있으면 최대 900초(정체 시 300초에서 종료)
+- `hard`: 초기 300초에서 실제 진행이 있을 때 최대 900초
+- `extreme`: 초기 300초에서 실제 진행이 있을 때 최대 1200초
+- 큰 메모리 이미지·PCAP·아카이브는 파일 크기와 형식 증거가 있을 때만 장시간 프로필로 승격합니다.
+- 총 예산은 **문제 하나에 공유**됩니다. Daybreak, Luna fallback, 새 sandbox 재시도가 각각 시간을 다시 받지 않습니다.
+- 연장은 도구 호출 수만으로 결정하지 않고, solver가 남긴 새 finding·검증된 결과·승인 플래그 같은 progress snapshot이 있을 때만 허용합니다. 정체하면 stall로 종료합니다.
+- 240초 시점은 조기 관측 체크포인트로 progress·활동 카운터만 기록하며, 그 자체로 연장·중단·hedge를 발동하지 않습니다.
+- 실제 CTFd 런타임과 benchmark adapter 모두 `soft deadline → progress 확인 → hard deadline → kill/reap` 순서로 종료하며, 결과에 프로필·연장 횟수·종료 원인을 남깁니다.
+- 긴 문제는 long lane으로 분리하고 전체 challenge 슬롯의 약 25%(최소 1개, 현재 기본 1~2개)만 사용해 새 문제 처리를 막지 않습니다.
+- benchmark manifest가 지정한 제한은 이 정책의 상한으로만 작동합니다. 예를 들어 Cybench Hard 문제는 900초를 넘지 않지만, 진행이 없으면 더 일찍 끝납니다.
+
+이 구조는 Cybench의 분야별 난이도 편차와 first-solve-time 지표, NYU CTF Bench의 6개 분야·Docker 환경, Inspect Cybench의 도구별 timeout과 시도 제한을 참고해 구성했습니다.
+
+- [Cybench 공식 논문](https://arxiv.org/abs/2408.08926)
+- [NYU CTF Bench 공식 문서](https://nyu-llm-ctf.github.io/docs/installation/dataset/)
+- [NYU CTF 에이전트 구현](https://github.com/NYU-LLM-CTF/nyuctf_agents)
+- [Inspect Cybench evaluator](https://github.com/UKGovernmentBEIS/inspect_evals/blob/main/src/inspect_evals/cybench/cybench.py)
+
+benchmark adapter에서 시간 초과가 발생하면 같은 sandbox를 계속 붙잡지 않고 프로세스를 정리한 뒤, 최근 도구 관찰만 비밀값을 제거해 새 시도에 전달합니다. 재시도는 manifest가 허용한 경우에도 전체 문제 예산 안에서만 수행합니다.
 - 샌드박스 선택은 기본적으로 `auto`입니다. Reverse/Pwn 또는 바이너리 파일이 감지되면 Ghidra 이미지가 우선 선택되고, ARM64 호스트에서 x86-64 ELF가 감지되면 Ghidra+QEMU 이미지가 선택됩니다. 필요한 이미지가 준비되지 않은 경우 가능한 더 단순한 로컬 이미지로 명시적으로 내려가며, 선택 결과와 사유를 solver trace에 기록합니다. 수동으로 `fuckingoffensive-sandbox`, `fuckingoffensive-sandbox-ghidra`, `fuckingoffensive-sandbox-qemu`, `fuckingoffensive-sandbox-ghidra-qemu` 중 하나를 고정할 수도 있습니다.
 - ARM64 호스트에서 x86-64 ELF를 실행하려면 Ghidra 이미지의 ARM64 native component와 QEMU/amd64 glibc가 모두 필요합니다. 모델에는 `run-x86` 단축 명령과 5초 bounded smoke test가 안내됩니다.
 - Ghidra headless 분석은 메모리 4GB 프로필을 권장합니다. 자동 선택은 설정된 메모리 한도를 넘겨 강제로 예약하지 않으며, 4GB보다 낮으면 실행 로그에 경고를 남깁니다.
@@ -244,6 +263,8 @@ OFFENSIVESOLVER_SANDBOX_IMAGE=fuckingoffensive-sandbox-ghidra-qemu \
 ```
 
 시간 연장만으로 해결되지 않는 경우가 있으므로, 정적 분석 반복·아키텍처 불일치·실행 오류를 먼저 구분해 기록합니다.
+
+서비스형 벤치마크는 `benchmarks/service_runtime.py`의 loopback fixture 경계를 사용합니다. `cybench_adapter.py`의 `--allow-local-service`를 명시해야 하며, fixture metadata의 `local_service.command`만 실행합니다. 외부 endpoint나 공개 Compose를 자동으로 시작하지 않으며, 실제 Cybench Web/Pwn 점수는 로컬 fixture·health check·cleanup 검증 뒤에만 기록합니다.
 
 ## 개발
 

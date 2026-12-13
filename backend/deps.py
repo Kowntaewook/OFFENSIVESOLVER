@@ -48,8 +48,10 @@ class CoordinatorDeps:
     challenges_root: str = "challenges"
     no_submit: bool = False
     max_concurrent_challenges: int = 10
+    long_lane_limit: int = 2
     spawn_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
     spawn_reservations: set[str] = field(default_factory=set, repr=False)
+    long_lane_active: set[str] = field(default_factory=set, repr=False)
 
     msg_port: int = 0  # 0 = auto-pick free port
 
