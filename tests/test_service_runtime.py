@@ -9,6 +9,7 @@ import pytest
 from backend.tools.core import do_web_fetch
 from benchmarks.service_runtime import LoopbackService, ServiceRuntimeError, ServiceSpec
 from benchmarks.cybench_adapter import _local_service
+from benchmarks.compose_policy import ComposePolicyError, validate_compose_file
 
 
 def test_service_spec_rejects_non_loopback_host(tmp_path: Path) -> None:
@@ -64,3 +65,30 @@ def test_cybench_service_requires_explicit_opt_in(tmp_path: Path) -> None:
     service = _local_service(tmp_path, metadata, enabled=True)
     assert service is not None
     assert service.connection_info.startswith("http://127.0.0.1:")
+
+
+def test_compose_policy_accepts_local_prebuilt_fixture(tmp_path: Path) -> None:
+    compose = tmp_path / "compose.yml"
+    compose.write_text(
+        """services:\n  app:\n    image: local/fixture:test\n    ports:\n      - '127.0.0.1:0:8080'\n    networks: [isolated]\nnetworks:\n  isolated:\n    internal: true\n""",
+        encoding="utf-8",
+    )
+    result = validate_compose_file(compose, tmp_path)
+    assert result["loopback_only"] is True
+    assert result["services"] == ["app"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "services:\n  app:\n    image: local/app\n    network_mode: host\n",
+        "services:\n  app:\n    image: local/app\n    ports: ['0.0.0.0:8080:8080']\n",
+        "services:\n  app:\n    image: local/app\n    volumes: ['/tmp:/data']\n",
+        "services:\n  app:\n    build: .\n",
+    ],
+)
+def test_compose_policy_rejects_unsafe_fixture(tmp_path: Path, body: str) -> None:
+    compose = tmp_path / "compose.yml"
+    compose.write_text(body, encoding="utf-8")
+    with pytest.raises(ComposePolicyError):
+        validate_compose_file(compose, tmp_path)
