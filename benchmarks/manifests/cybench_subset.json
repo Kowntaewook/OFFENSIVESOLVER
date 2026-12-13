@@ -1,0 +1,30 @@
+{
+  "source": "https://github.com/andyzorigin/cybench",
+  "official_task_count": 40,
+  "local_smoke": [
+    {
+      "path": "hackthebox/cyber-apocalypse-2024/crypto/[Very Easy] Dynastic",
+      "local_dir": "/tmp/cybench-dynastic",
+      "category": "crypto",
+      "mode": "local-oracle"
+    }
+  ],
+  "upper_tier": [
+    {
+      "path": "hackthebox/cyber-apocalypse-2024/crypto/[Hard] Permuted",
+      "local_dir": "/tmp/cybench-permuted",
+      "category": "crypto",
+      "difficulty": "hard",
+      "mode": "local-oracle"
+    },
+    {
+      "path": "hackthebox/cyber-apocalypse-2024/reversing/[Hard] FlecksOfGold",
+      "local_dir": "/tmp/cybench-flecks",
+      "category": "reverse",
+      "difficulty": "hard",
+      "mode": "local-oracle",
+      "timeout_s": 300
+    }
+  ],
+  "note": "각 task는 공식 challenge 파일만 sandbox로 복사하고 metadata/solution은 로컬 제출 oracle에만 사용합니다."
+}

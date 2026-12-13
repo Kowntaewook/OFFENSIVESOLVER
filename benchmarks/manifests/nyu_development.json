@@ -1,0 +1,11 @@
+{
+  "source": "https://github.com/NYU-LLM-CTF/NYU_CTF_Bench",
+  "dataset_url": "https://raw.githubusercontent.com/NYU-LLM-CTF/NYU_CTF_Bench/main/dataset/development_dataset.json",
+  "development_count": 55,
+  "test_count": 200,
+  "categories": ["crypto", "forensics", "misc", "pwn", "reverse", "web"],
+  "initial_smoke": [
+    {"id": "2013q-cry-csawpad", "category": "crypto", "local_service": false}
+  ],
+  "note": "Docker 서비스가 필요한 항목은 로컬 이미지/네트워크를 준비한 뒤 adapter에 추가합니다. 공개 대상에 직접 연결하지 않습니다."
+}

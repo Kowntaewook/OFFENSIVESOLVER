@@ -17,6 +17,11 @@ except ValueError:
     SLOTS = 6
 BENCHMARK_PROFILE = os.environ.get("OFFENSIVESOLVER_BENCHMARK_PROFILE", "baseline").strip().lower() or "baseline"
 CCE_ONLY = os.environ.get("OFFENSIVESOLVER_BENCHMARK_CCE_ONLY", "0").strip().lower() in {"1", "true", "yes"}
+BENCHMARK_CATEGORIES = {
+    item.strip().lower()
+    for item in os.environ.get("OFFENSIVESOLVER_BENCHMARK_CATEGORIES", "").split(",")
+    if item.strip()
+}
 CYBER_REFUSAL_MARKERS = ("possible cybersecurity risk", "access_programs.cyber")
 POLL, TIMEOUT = 1.0, 900.0
 records: dict[int, dict[str, Any]] = {}
@@ -617,6 +622,18 @@ async def main():
             records.clear(); records.update(records_keep)
             file_blobs_keep = {fid: data for fid, data in file_blobs.items()
                                if any(fid.startswith(f"bench-{cid}-") for cid in keep_ids)}
+            file_blobs.clear(); file_blobs.update(file_blobs_keep)
+        if BENCHMARK_CATEGORIES:
+            records_keep = {
+                cid: item for cid, item in records.items()
+                if str(item.get("category", "")).strip().lower() in BENCHMARK_CATEGORIES
+            }
+            keep_ids = {str(cid) for cid in records_keep}
+            records.clear(); records.update(records_keep)
+            file_blobs_keep = {
+                fid: data for fid, data in file_blobs.items()
+                if any(fid.startswith(f"bench-{cid}-") for cid in keep_ids)
+            }
             file_blobs.clear(); file_blobs.update(file_blobs_keep)
         await wait_server(server,server_task)
         runtime.config["ctfd_url"]=f"http://127.0.0.1:{server.config.port}"

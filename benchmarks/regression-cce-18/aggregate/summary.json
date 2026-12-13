@@ -1,0 +1,51 @@
+{
+  "suite": "local-cce-18",
+  "repeats": 3,
+  "score_mean": 80.797,
+  "score_p95": 84.67,
+  "solve_rate_mean": 1.0,
+  "duration_p50_s": 246.305,
+  "duration_p95_s": 338.306,
+  "run_scores": [
+    {
+      "score": 84.67,
+      "solve_rate": 1.0,
+      "accepted": 18,
+      "total": 18,
+      "p50_s": 91.299,
+      "p95_s": 163.285,
+      "fallback_free_rate": 0.5556,
+      "reliability": 1.0,
+      "writeup_rate": 1.0,
+      "p95_budget_s": 300.0
+    },
+    {
+      "score": 78.005,
+      "solve_rate": 1.0,
+      "accepted": 18,
+      "total": 18,
+      "p50_s": 116.553,
+      "p95_s": 221.59,
+      "fallback_free_rate": 0.2778,
+      "reliability": 1.0,
+      "writeup_rate": 1.0,
+      "p95_budget_s": 300.0
+    },
+    {
+      "score": 79.717,
+      "solve_rate": 1.0,
+      "accepted": 18,
+      "total": 18,
+      "p50_s": 114.14,
+      "p95_s": 212.575,
+      "fallback_free_rate": 0.3889,
+      "reliability": 1.0,
+      "writeup_rate": 1.0,
+      "p95_budget_s": 300.0
+    }
+  ],
+  "failure_types": {
+    "cyber_refusal": 32,
+    "model_fallback": 32
+  }
+}

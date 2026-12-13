@@ -1,0 +1,8 @@
+{
+  "source": "OFFENSIVESOLVER local CCE profile",
+  "categories": ["Web", "Pwn", "Reverse"],
+  "challenge_count": 9,
+  "repeat_count": 3,
+  "execution": "OFFENSIVESOLVER_BENCHMARK_CATEGORIES=Web,Pwn,Reverse",
+  "scope": "localhost-only synthetic services"
+}
