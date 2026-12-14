@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import shlex
 from collections import deque
 from typing import Any
 
@@ -67,3 +68,19 @@ def meaningful_tool_result(tool_name: str, value: Any) -> bool:
         return False
     lowered = re.sub(r"\s+", " ", text).casefold()
     return not any(marker in lowered for marker in _NO_PROGRESS_MARKERS)
+
+
+def looks_like_workspace_write(command: str) -> bool:
+    """Detect a command that may create/update a solver workspace artifact."""
+    lowered = str(command or "").casefold()
+    if "/challenge/workspace" not in lowered:
+        return False
+    try:
+        tokens = shlex.split(command)
+    except ValueError:
+        tokens = command.split()
+    return any(
+        token in {">", ">>", "tee", "cp", "mv", "install", "touch", "dd"}
+        or token.endswith((">", ">>"))
+        for token in tokens
+    )

@@ -77,7 +77,10 @@ def _description(readme: bytes | None) -> str:
 def _oracle_quality(flag: str) -> str:
     """Classify archive placeholders so they cannot inflate benchmark scores."""
     lowered = flag.casefold()
-    if any(token in lowered for token in ("fake", "dummy", "redacted", "testflag", "xxxxxxxx")):
+    if any(token in lowered for token in (
+        "fake", "dummy", "redacted", "testflag", "xxxxxxxx",
+        "placeholder", "example", "changeme", "your_flag", "your-flag",
+    )):
         return "redacted"
     return "scoreable"
 
