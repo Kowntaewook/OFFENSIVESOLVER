@@ -17,7 +17,7 @@ from pydantic_ai.toolsets.wrapper import WrapperToolset
 from backend.cost_tracker import CostTracker
 from backend.ctfd import CTFdClient
 from backend.deps import SolverDeps
-from backend.evidence import evidence_digest, meaningful_tool_result
+from backend.evidence import evidence_digest, material_tool_result
 from backend.loop_detect import LOOP_WARNING_MESSAGE, LoopDetector
 from backend.models import (
     model_id_from_spec,
@@ -96,7 +96,7 @@ class TracingToolset(WrapperToolset[SolverDeps]):
         # A novel substantive result keeps long analysis alive. Repeated
         # probes, listings, notifications, and empty/error responses remain
         # activity-only so a loop cannot buy unbounded wall-clock time.
-        if ctx.deps.record_evidence and meaningful_tool_result(name, result):
+        if ctx.deps.record_evidence and material_tool_result(name, tool_args, result):
             if name == "write_file":
                 stable = evidence_digest(
                     "workspace_artifact",

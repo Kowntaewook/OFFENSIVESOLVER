@@ -38,8 +38,8 @@ def _git(repo: Path, *args: str, text: bool = True) -> str | bytes:
     return subprocess.check_output(["git", "-C", str(repo), *args], text=text)
 
 
-def _files(repo: Path, entry: str) -> list[str]:
-    raw = _git(repo, "ls-tree", "-r", "-z", "HEAD", f"ctfs/{entry}", text=False)
+def _files(repo: Path, entry: str, commit: str) -> list[str]:
+    raw = _git(repo, "ls-tree", "-r", "-z", commit, f"ctfs/{entry}", text=False)
     result: list[str] = []
     for record in bytes(raw).split(b"\0"):
         if not record:
@@ -53,8 +53,8 @@ def _files(repo: Path, entry: str) -> list[str]:
     return result
 
 
-def _blob(repo: Path, entry: str, relative: str) -> bytes:
-    value = _git(repo, "show", f"HEAD:ctfs/{entry}/{relative}", text=False)
+def _blob(repo: Path, entry: str, relative: str, commit: str) -> bytes:
+    value = _git(repo, "show", f"{commit}:ctfs/{entry}/{relative}", text=False)
     return bytes(value)
 
 
@@ -85,10 +85,10 @@ def _oracle_quality(flag: str) -> str:
     return "scoreable"
 
 
-def _expected_flag(repo: Path, entry: str, files: Iterable[str]) -> tuple[str, str]:
+def _expected_flag(repo: Path, entry: str, files: Iterable[str], commit: str) -> tuple[str, str]:
     candidates = [path for path in files if _FLAG_NAME.search(path)]
     for relative in candidates:
-        content = _blob(repo, entry, relative).decode("utf-8", errors="replace")
+        content = _blob(repo, entry, relative, commit).decode("utf-8", errors="replace")
         match = _FLAG_PATTERN.search(content)
         if match:
             return match.group(0).strip(), relative
@@ -100,17 +100,34 @@ def _expected_flag(repo: Path, entry: str, files: Iterable[str]) -> tuple[str, s
     )
 
 
-def stage_entry(repo: str | Path, entry: str, output_root: str | Path, *, difficulty: int | None = None) -> Path:
+def stage_entry(
+    repo: str | Path,
+    entry: str,
+    output_root: str | Path,
+    *,
+    difficulty: int | None = None,
+    commit: str = "HEAD",
+) -> Path:
     """Stage one archive entry into an NYU-adapter compatible task directory."""
     repo_path = Path(repo).expanduser().resolve()
     if not (repo_path / ".git").exists():
         raise ArchiveEntryError(f"not a git checkout: {repo_path}")
+    try:
+        promisor = str(_git(repo_path, "config", "--get", "remote.origin.promisor")).strip().casefold()
+    except subprocess.CalledProcessError:
+        promisor = ""
+    if promisor == "true":
+        raise ArchiveEntryError("partial/promisor checkout is not reproducible; use a full clone")
     if not re.fullmatch(r"[A-Za-z0-9_.+\-/]+", entry) or entry.startswith("/") or ".." in Path(entry).parts:
         raise ArchiveEntryError(f"unsafe archive entry: {entry}")
-    files = _files(repo_path, entry)
+    try:
+        _git(repo_path, "cat-file", "-e", f"{commit}^{{commit}}")
+    except subprocess.CalledProcessError as exc:
+        raise ArchiveEntryError(f"commit not present in checkout: {commit}") from exc
+    files = _files(repo_path, entry, commit)
     if not files:
         raise ArchiveEntryError(f"archive entry is empty or missing: {entry}")
-    expected, flag_path = _expected_flag(repo_path, entry, files)
+    expected, flag_path = _expected_flag(repo_path, entry, files, commit)
     task = Path(output_root).expanduser().resolve() / entry.replace("/", "__")
     if task.exists():
         shutil.rmtree(task)
@@ -121,14 +138,14 @@ def stage_entry(repo: str | Path, entry: str, output_root: str | Path, *, diffic
             continue
         destination = task / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
-        content = _blob(repo_path, entry, relative)
+        content = _blob(repo_path, entry, relative, commit)
         if len(content) > 64 * 1024 * 1024:
             continue
         destination.write_bytes(content)
         staged.append(relative)
     if not staged:
         raise ArchiveEntryError(f"{entry}: no non-secret challenge files to stage")
-    readme = _blob(repo_path, entry, "README.md") if "README.md" in files else None
+    readme = _blob(repo_path, entry, "README.md", commit) if "README.md" in files else None
     spec = {
         "name": entry.replace("/", " · "),
         "category": _category(entry),
@@ -137,6 +154,7 @@ def stage_entry(repo: str | Path, entry: str, output_root: str | Path, *, diffic
         "files": sorted(staged),
         "flag": expected,
         "source": "https://github.com/sajjadium/ctf-archives",
+        "source_commit": commit,
         "oracle_source": flag_path,
         "oracle_quality": _oracle_quality(expected),
     }
@@ -149,7 +167,12 @@ def load_manifest(path: str | Path) -> list[dict[str, Any]]:
     entries = data.get("entries") if isinstance(data, dict) else data
     if not isinstance(entries, list):
         raise ArchiveEntryError("manifest must contain an entries list")
-    return [item for item in entries if isinstance(item, dict) and item.get("path")]
+    default_commit = data.get("commit") if isinstance(data, dict) else None
+    result = []
+    for item in entries:
+        if isinstance(item, dict) and item.get("path"):
+            result.append({**item, "commit": item.get("commit") or default_commit or "HEAD"})
+    return result
 
 
 async def run_benchmark(tasks: list[Path], models: list[str], timeout_s: float, concurrency: int) -> dict[str, Any]:
@@ -177,7 +200,13 @@ def main() -> None:
     errors: list[str] = []
     for item in load_manifest(args.manifest):
         try:
-            staged.append(stage_entry(args.repo, str(item["path"]), args.output_root, difficulty=item.get("difficulty")))
+            staged.append(stage_entry(
+                args.repo,
+                str(item["path"]),
+                args.output_root,
+                difficulty=item.get("difficulty"),
+                commit=str(item.get("commit") or "HEAD"),
+            ))
         except (ArchiveEntryError, subprocess.CalledProcessError) as exc:
             errors.append(str(exc))
     if not args.allow_redacted_oracle:

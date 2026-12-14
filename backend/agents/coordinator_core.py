@@ -97,6 +97,7 @@ async def do_spawn_swarm(deps: CoordinatorDeps, challenge_name: str) -> str:
             no_submit=deps.no_submit,
             coordinator_inbox=deps.coordinator_inbox,
         )
+        swarm.extension_admission = deps.extension_admission
         async with deps.spawn_lock:
             deps.spawn_reservations.discard(challenge_name)
             deps.swarms[challenge_name] = swarm

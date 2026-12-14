@@ -215,6 +215,50 @@ def test_runner_requires_diverse_evidence_when_swarm_exposes_quality_gate() -> N
     asyncio.run(scenario())
 
 
+def test_extension_slot_denial_does_not_block_other_work() -> None:
+    from backend.admission import ExtensionAdmission
+
+    class GatedSwarm:
+        class Challenge:
+            name = "gated"
+
+        meta = Challenge()
+
+        def __init__(self, admission) -> None:
+            self.progress = 0
+            self.extension_admission = admission
+
+        def progress_snapshot(self):
+            return {"progress_seq": self.progress, "confirmed": False}
+
+        def progress_eligible_for_extension(self):
+            return True
+
+        async def run(self):
+            await asyncio.sleep(0.03)
+            self.progress = 1
+            await asyncio.sleep(0.2)
+            return "done"
+
+        def kill(self):
+            return None
+
+        def record_timeout_event(self, event_type: str, **details):
+            return None
+
+    async def scenario() -> None:
+        admission = ExtensionAdmission(1)
+        assert await admission.try_acquire()
+        swarm = GatedSwarm(admission)
+        policy = TimeoutPolicy("hard", 0.06, 0.30, 0.12, 0.20, 1, True, "test")
+        outcome = await run_swarm_with_policy(swarm, policy, poll_interval_s=0.01)
+        assert outcome.extension_count == 0
+        assert outcome.timeout_reason == "extension_slot_unavailable"
+        admission.release()
+
+    asyncio.run(scenario())
+
+
 def test_solver_bump_cooldown_uses_bounded_settings() -> None:
     from backend.config import solver_bump_cooldown
 

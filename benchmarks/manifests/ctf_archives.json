@@ -1,5 +1,6 @@
 {
   "source": "https://github.com/sajjadium/ctf-archives/tree/main/ctfs",
+  "commit": "627185c93451420e649c24986ecb7be87765899b",
   "notes": "Reviewed file-only entries. Secret flag files are used only by the local oracle and are never staged.",
   "entries": [
     {"path": "Dragon/2020/crypto/BitFlip1", "difficulty": 3},

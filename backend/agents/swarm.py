@@ -88,6 +88,8 @@ class ChallengeSwarm:
     _last_monitor_heartbeat_at: float = field(default_factory=time.monotonic, init=False, repr=False)
     _evidence: EvidenceLedger = field(default_factory=EvidenceLedger, init=False, repr=False)
     _evidence_kinds: set[str] = field(default_factory=set, init=False, repr=False)
+    _finding_ids: set[str] = field(default_factory=set, init=False, repr=False)
+    extension_admission: object | None = field(default=None, repr=False)
 
     def _create_solver(self, model_spec: str):
         """Create the right solver type based on provider.
@@ -372,8 +374,13 @@ class ChallengeSwarm:
                 previous_finding = self.findings.get(model_spec)
                 if previous_finding != result.findings_summary:
                     self.findings[model_spec] = result.findings_summary
-                    self.mark_progress("solver_finding", model_spec)
-                    await self.message_bus.post(model_spec, result.findings_summary[:500])
+                    finding_id = hashlib.sha256(
+                        " ".join(result.findings_summary.split()).casefold().encode("utf-8", errors="replace")
+                    ).hexdigest()
+                    if finding_id not in self._finding_ids:
+                        self._finding_ids.add(finding_id)
+                        self.mark_progress("solver_finding", model_spec)
+                        await self.message_bus.post(model_spec, result.findings_summary[:500])
 
             if result.status == FLAG_FOUND:
                 self.mark_progress("flag_found", model_spec)

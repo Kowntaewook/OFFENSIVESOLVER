@@ -24,7 +24,7 @@ from typing import Any
 
 from backend.cost_tracker import CostTracker
 from backend.ctfd import CTFdClient
-from backend.evidence import evidence_digest, meaningful_tool_result
+from backend.evidence import evidence_digest, material_tool_result
 from backend.loop_detect import LoopDetector
 from backend.models import model_id_from_spec, supports_vision
 from backend.output_types import solver_output_json_schema
@@ -640,7 +640,7 @@ class CodexSolver:
 
         # Count novel, substantive evidence rather than raw tool-step
         # activity. The swarm deduplicates these digests and bounds the state.
-        if self.record_evidence and meaningful_tool_result(tool_name, result):
+        if self.record_evidence and material_tool_result(tool_name, args, result):
             if tool_name == "write_file":
                 stable = evidence_digest(
                     "workspace_artifact",

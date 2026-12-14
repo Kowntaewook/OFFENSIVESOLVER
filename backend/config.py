@@ -67,6 +67,7 @@ class Settings(BaseSettings):
     challenge_timeout_extreme_s: int = 1200
     challenge_timeout_extension_s: int = 300
     challenge_timeout_stall_s: int = 180
+    challenge_timeout_extension_slots: int = 2
 
     # Local-only auth helper. Excluded from model serialization and never persisted.
     chatgpt_plan_auth: Any = Field(default=None, exclude=True, repr=False)

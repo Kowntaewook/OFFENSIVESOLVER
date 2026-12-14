@@ -66,6 +66,7 @@ class ConfigInput(BaseModel):
     challenge_timeout_extreme_s: StrictInt | None = Field(default=None, ge=60, le=10800)
     challenge_timeout_extension_s: StrictInt | None = Field(default=None, ge=30, le=1800)
     challenge_timeout_stall_s: StrictInt | None = Field(default=None, ge=30, le=1800)
+    challenge_timeout_extension_slots: StrictInt | None = Field(default=None, ge=1, le=48)
     sandbox_image: str | None = None
     auto_submit: bool | None = None
     coordinator_model: str | None = None
@@ -156,6 +157,7 @@ class Runtime:
             challenge_timeout_extreme_s=int(self.config.get("challenge_timeout_extreme_s", 1200)),
             challenge_timeout_extension_s=int(self.config.get("challenge_timeout_extension_s", 300)),
             challenge_timeout_stall_s=int(self.config.get("challenge_timeout_stall_s", 180)),
+            challenge_timeout_extension_slots=int(self.config.get("challenge_timeout_extension_slots", 2)),
             solver_bump_initial_cooldown_s=float(self.config.get("solver_bump_initial_cooldown_s", 8.0)),
             solver_bump_max_cooldown_s=float(self.config.get("solver_bump_max_cooldown_s", 45.0)),
             container_memory_limit=self.config.get("container_memory_limit", "4g"),
@@ -180,6 +182,7 @@ class Runtime:
             "challenge_timeout_extreme_s": self.config.get("challenge_timeout_extreme_s", 1200),
             "challenge_timeout_extension_s": self.config.get("challenge_timeout_extension_s", 300),
             "challenge_timeout_stall_s": self.config.get("challenge_timeout_stall_s", 180),
+            "challenge_timeout_extension_slots": self.config.get("challenge_timeout_extension_slots", 2),
             "sandbox_image": self.config.get("sandbox_image", "auto"),
             "auto_submit": bool(self.config.get("auto_submit", True)),
             "has_ctfd_token": bool(self.config.get("ctfd_token")),

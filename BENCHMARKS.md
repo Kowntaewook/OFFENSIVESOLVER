@@ -109,7 +109,7 @@ Reverse만 특별 취급하지 않고 Web·Pwn·Crypto·Forensics·Misc에도 �
 로컬 checkout을 준비한 뒤 다음으로 stage preflight를 실행할 수 있습니다.
 
 ```sh
-git clone --filter=blob:none https://github.com/sajjadium/ctf-archives.git /tmp/ctf-archives
+git clone https://github.com/sajjadium/ctf-archives.git /tmp/ctf-archives
 PYTHONPATH=. python benchmarks/ctf_archives_adapter.py \
   --repo /tmp/ctf-archives --stage-only
 ```

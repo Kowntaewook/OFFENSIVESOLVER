@@ -181,6 +181,7 @@ async def run_swarm_with_policy(swarm: Any, policy: TimeoutPolicy, poll_interval
     timeout_reason: str | None = None
     stalled = False
     observation_recorded = False
+    extension_slot_held = False
 
     try:
         while True:
@@ -231,6 +232,17 @@ async def run_swarm_with_policy(swarm: Any, policy: TimeoutPolicy, poll_interval
                 if callable(quality):
                     eligible = bool(quality())
                 if progress_since_checkpoint and eligible and now - last_progress <= policy.stall_timeout_s:
+                    admission = getattr(swarm, "extension_admission", None)
+                    if admission is not None and not extension_slot_held:
+                        acquired = await admission.try_acquire()
+                        if not acquired:
+                            timeout_reason = "extension_slot_unavailable"
+                            stalled = True
+                            record = getattr(swarm, "record_timeout_event", None)
+                            if callable(record):
+                                record("extension_denied", reason=timeout_reason)
+                            break
+                        extension_slot_held = True
                     extensions += 1
                     checkpoint = min(hard_deadline, checkpoint + policy.extension_s)
                     progress_since_checkpoint = False
@@ -254,6 +266,9 @@ async def run_swarm_with_policy(swarm: Any, policy: TimeoutPolicy, poll_interval
                 stalled = False
             break
     finally:
+        admission = getattr(swarm, "extension_admission", None)
+        if extension_slot_held and admission is not None:
+            admission.release()
         if not task.done():
             kill = getattr(swarm, "kill", None)
             if callable(kill):

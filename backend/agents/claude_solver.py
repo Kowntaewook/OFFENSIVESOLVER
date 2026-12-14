@@ -25,7 +25,7 @@ from claude_agent_sdk import (
 
 from backend.cost_tracker import CostTracker
 from backend.ctfd import CTFdClient
-from backend.evidence import evidence_digest, looks_like_workspace_write, meaningful_tool_result
+from backend.evidence import evidence_digest, looks_like_workspace_write, material_tool_result
 from backend.loop_detect import LoopDetector
 from backend.models import model_id_from_spec
 from backend.output_types import solver_output_json_schema
@@ -327,7 +327,7 @@ class ClaudeSolver:
             tool_name = str(input_data.get("tool_name", "?"))
             command = str((input_data.get("tool_input") or {}).get("command", ""))
             is_submission = bool(re.match(r"\s*submit_flag\b", command))
-            if self.record_evidence and not is_submission and meaningful_tool_result(tool_name, response_str):
+            if self.record_evidence and not is_submission and material_tool_result(tool_name, {"command": command}, response_str):
                 if looks_like_workspace_write(command):
                     self.record_evidence(
                         "workspace_artifact",

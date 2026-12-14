@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 from backend.cost_tracker import CostTracker
 from backend.ctfd import CTFdClient
+from backend.admission import ExtensionAdmission
 from backend.sandbox import DockerSandbox
 
 if TYPE_CHECKING:
@@ -53,6 +54,7 @@ class CoordinatorDeps:
     no_submit: bool = False
     max_concurrent_challenges: int = 10
     long_lane_limit: int = 2
+    extension_admission: ExtensionAdmission | None = None
     spawn_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
     spawn_reservations: set[str] = field(default_factory=set, repr=False)
     long_lane_active: set[str] = field(default_factory=set, repr=False)

@@ -70,6 +70,24 @@ def meaningful_tool_result(tool_name: str, value: Any) -> bool:
     return not any(marker in lowered for marker in _NO_PROGRESS_MARKERS)
 
 
+def material_tool_result(tool_name: str, args: Any, value: Any) -> bool:
+    """Apply lightweight argument-aware filtering to a tool result."""
+    if not meaningful_tool_result(tool_name, value):
+        return False
+    data = args if isinstance(args, dict) else {}
+    name = tool_name.casefold()
+    if name == "write_file":
+        return bool(str(data.get("content", "")))
+    if name in {"bash", "bash_tool"}:
+        command = str(data.get("command", "")).strip().casefold()
+        # Environment/timing probes do not establish challenge evidence.
+        if re.match(r"^(date|sleep|true|false|echo|printf|pwd|whoami|id|hostname|uname)(?:\s|$)", command):
+            return False
+        if "/dev/random" in command or "/dev/urandom" in command:
+            return False
+    return True
+
+
 def looks_like_workspace_write(command: str) -> bool:
     """Detect a command that may create/update a solver workspace artifact."""
     lowered = str(command or "").casefold()

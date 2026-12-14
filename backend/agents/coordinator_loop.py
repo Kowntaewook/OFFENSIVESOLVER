@@ -13,7 +13,7 @@ from typing import Any
 from backend.config import Settings
 from backend.cost_tracker import CostTracker
 from backend.ctfd import CTFdClient
-from backend.deps import CoordinatorDeps
+from backend.deps import CoordinatorDeps, ExtensionAdmission
 from backend.models import DEFAULT_MODELS
 from backend.poller import CTFdPoller
 from backend.prompts import ChallengeMeta
@@ -52,6 +52,9 @@ def build_deps(
         no_submit=no_submit,
         max_concurrent_challenges=getattr(settings, "max_concurrent_challenges", 10),
         long_lane_limit=max(1, min(2, (getattr(settings, "max_concurrent_challenges", 10) + 3) // 4)),
+        extension_admission=ExtensionAdmission(
+            max(1, int(getattr(settings, "challenge_timeout_extension_slots", 2)))
+        ),
         challenge_dirs=challenge_dirs or {},
         challenge_metas=challenge_metas or {},
     )
