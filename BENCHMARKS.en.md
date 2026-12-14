@@ -23,11 +23,15 @@ Rows with three repeats are regression measurements. A row with one repeat is ex
 | Local CCE-style, 18 challenges | **154.810 s / 18 approvals** | `auto`, 4 GB, 8 slots |
 | Local CCE regression | **90.284 points**, p95 145.740 s | Latest full run |
 | High-difficulty Web/Pwn/Reverse, 9 challenges | **79.213 points**, p95 195.145 s | Best of three |
-| CCE-level Web/Pwn, 6 challenges | **80.567 points**, p95 291.496 s | 3 Web + 3 Pwn, single run |
+| CCE-level Web/Pwn, 6 challenges | **137.936 s / 6 approvals** | 3 Web + 3 Pwn, latest single run |
 | Cybench Dynastic | **98.256 points**, p95 26.158 s | Very Easy smoke, 3 runs |
 | Cybench Permuted | **96.996 points**, p95 45.061 s | Hard Crypto, 3 runs |
 | Cybench FlecksOfGold + QEMU | **83.325 points**, 300.385 s | Hard Reverse, 3 runs |
 | FlecksOfGold latest retry | **70.000 points**, 539.124 s | 900 s total budget, one retry |
+
+Service lifecycle smoke: one local HTTP fixture was approved in 18.458 s and one TCP/Pwn fixture in 20.081 s. Both passed health and cleanup checks; they are not official Cybench Web/Pwn scores. [`benchmarks/cybench-service-smoke-20261214/REPORT.md`](benchmarks/cybench-service-smoke-20261214/REPORT.md)
+
+The latest CCE-level Web/Pwn run approved 6/6 in 137.936 s, with a 38.645 s p50 and 137.697 s p95. It is faster than the earlier 291.785 s run, but it is a single stochastic run; paired repeats are required before attributing the change solely to optimization. [`benchmarks/local-e2e-20261214-100746/REPORT.md`](benchmarks/local-e2e-20261214-100746/REPORT.md)
 
 The latest local CCE-style run approved 18/18 challenges in 197.797 s wall-clock, with 57.813 s p50 and 145.740 s p95. It used eight slots, `auto`, 4 GB containers, and Daybreak + Luna in parallel. Full report: [`benchmarks/local-e2e-20261213-230445/REPORT.md`](benchmarks/local-e2e-20261213-230445/REPORT.md).
 
@@ -53,6 +57,8 @@ The same bounded policy applies to Web, Pwn, Crypto, Forensics, and Misc as well
 ## Scope and limitations
 
 NYU CTF Bench currently has 57 upstream development tasks; this repository includes an offline file-based subset and adapters. Service-oriented Cybench Web/Pwn tasks are not connected to public endpoints. They run only after a local loopback fixture, health check, and cleanup boundary are available, so the current Web/Pwn table is a synthetic CCE-level fixture result.
+
+In the parallel NYU static subset smoke, Reverse `odd` was approved in 87.783 s while Crypto `stfu` and Forensics `sharpturn` timed out at their 300 s/180 s caps. After removing the global-cwd race, the three tasks no longer contaminated one another's workspaces, although the solve rate in the second run was 0/3. This validates the adapter path, not the full NYU score.
 
 Model variance, account permissions, Docker/QEMU state, local hardware, and CTFd latency affect measurements. Treat these records as comparison data, not a generalized success guarantee.
 

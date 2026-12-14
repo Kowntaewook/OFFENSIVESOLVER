@@ -38,6 +38,8 @@ archive는 추출·실행하지 않고 멤버 헤더만 예산 안에서 확인�
 
 서비스형 benchmark는 `benchmarks/service_runtime.py`의 loopback fixture를 사용합니다. `cybench_adapter.py --allow-local-service`를 명시해야 하며 fixture metadata에 선언된 로컬 command만 실행합니다. health check가 성공한 뒤에만 solver를 시작하고, 종료 시 process group을 정리합니다. 외부 endpoint나 검증되지 않은 Compose를 자동으로 시작하지 않습니다.
 
+배치 benchmark는 전역 `cwd`를 바꾸지 않고 task별 trace 디렉터리를 주입하므로 여러 NYU 작업을 병렬로 실행해도 로그·workspace 경로가 섞이지 않습니다. NYU `box`가 있는 항목은 명시적 local service fixture가 없으면 `skipped`로 기록합니다.
+
 ## 데이터와 보안
 
 - 컨테이너 root filesystem은 read-only이며 CPU·메모리·프로세스 수가 제한됩니다.

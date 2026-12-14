@@ -76,7 +76,11 @@ class ClaudeSolver:
             challenge_category=meta.category,
         )
         self.loop_detector = LoopDetector()
-        self.tracer = SolverTracer(meta.name, self.model_id)
+        self.tracer = SolverTracer(
+            meta.name,
+            self.model_id,
+            log_dir=str(getattr(settings, "trace_dir", "logs")),
+        )
         self.agent_name = f"{meta.name}/{self.model_id}"
 
         self._client: ClaudeSDKClient | None = None

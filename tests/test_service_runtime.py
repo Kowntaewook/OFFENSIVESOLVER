@@ -16,6 +16,16 @@ def test_service_spec_rejects_non_loopback_host(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="loopback"):
         ServiceSpec("bad", (sys.executable, "-c", "pass"), tmp_path, host="8.8.8.8")
 
+    with pytest.raises(ValueError, match="declare a loopback bind"):
+        ServiceSpec("wildcard", (sys.executable, "-m", "http.server", "{port}"), tmp_path)
+
+    with pytest.raises(ValueError, match="wildcard bind"):
+        ServiceSpec(
+            "explicit-wildcard",
+            (sys.executable, "-m", "http.server", "{port}", "--bind", "0.0.0.0", "# 127.0.0.1"),
+            tmp_path,
+        )
+
 
 def test_loopback_http_service_has_bounded_lifecycle(tmp_path: Path) -> None:
     async def scenario() -> None:
@@ -40,7 +50,7 @@ def test_loopback_service_stops_when_readiness_fails(tmp_path: Path) -> None:
     async def scenario() -> None:
         spec = ServiceSpec(
             "never-ready",
-            (sys.executable, "-c", "import time; time.sleep(2)"),
+            (sys.executable, "-c", "print('{host}'); import time; time.sleep(2)"),
             tmp_path,
             readiness_timeout_s=0.05,
             readiness_interval_s=0.01,
@@ -49,6 +59,30 @@ def test_loopback_service_stops_when_readiness_fails(tmp_path: Path) -> None:
         with pytest.raises(ServiceRuntimeError, match="did not become ready"):
             await service.start()
         assert service.process is None
+
+    asyncio.run(scenario())
+
+
+def test_loopback_service_can_restart_for_a_fresh_retry(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        spec = ServiceSpec(
+            "restartable",
+            (sys.executable, "-m", "http.server", "{port}", "--bind", "{host}"),
+            tmp_path,
+            protocol="http",
+        )
+        service = LoopbackService(spec)
+        await service.start()
+        first_pid = service.process.pid if service.process else None
+        await service.stop()
+        await service.start()
+        second_pid = service.process.pid if service.process else None
+        try:
+            assert first_pid is not None
+            assert second_pid is not None
+            assert first_pid != second_pid
+        finally:
+            await service.stop()
 
     asyncio.run(scenario())
 
@@ -87,6 +121,7 @@ def test_compose_policy_accepts_local_prebuilt_fixture(tmp_path: Path) -> None:
         "services:\n  app:\n    build: .\n",
         "services:\n  app:\n    image: local/app\n",
         "services:\n  app:\n    image: local/app\nnetworks:\n  default:\n    internal: false\n",
+        "services:\n  app:\n    image: local/app\nnetworks:\n  isolated:\n    internal: true\n",
     ],
 )
 def test_compose_policy_rejects_unsafe_fixture(tmp_path: Path, body: str) -> None:

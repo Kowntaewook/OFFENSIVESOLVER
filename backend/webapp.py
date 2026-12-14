@@ -156,9 +156,12 @@ class Runtime:
             challenge_timeout_extreme_s=int(self.config.get("challenge_timeout_extreme_s", 1200)),
             challenge_timeout_extension_s=int(self.config.get("challenge_timeout_extension_s", 300)),
             challenge_timeout_stall_s=int(self.config.get("challenge_timeout_stall_s", 180)),
+            solver_bump_initial_cooldown_s=float(self.config.get("solver_bump_initial_cooldown_s", 8.0)),
+            solver_bump_max_cooldown_s=float(self.config.get("solver_bump_max_cooldown_s", 45.0)),
             container_memory_limit=self.config.get("container_memory_limit", "4g"),
             poll_interval_s=float(self.config.get("poll_interval_s", 1.5)),
             sandbox_image=self.config.get("sandbox_image", "auto"),
+            trace_dir=self.config.get("trace_dir", "logs"),
             chatgpt_plan_auth=self.chatgpt_auth,
             cyber_access_program=self.config.get("cyber_access_program", "daybreakBlue"),
         )

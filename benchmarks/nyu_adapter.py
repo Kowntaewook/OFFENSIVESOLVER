@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-import os
 import re
 import shutil
 import sys
@@ -91,6 +90,28 @@ def _local_connection_info(value: str) -> str:
 
 
 async def run_once(task_dir: Path, model_spec: str, timeout_s: float) -> dict[str, Any]:
+    started = time.monotonic()
+    root = Path(tempfile.mkdtemp(prefix="offensivesolver-nyu-"))
+    challenge_dir, expected_flag, spec = prepare(task_dir, root)
+    public_box = str(spec.get("box") or "").strip()
+    local_connection = _local_connection_info(public_box)
+    if public_box:
+        report = {
+            "suite": "nyu-development",
+            "task": task_dir.name,
+            "task_dir": str(task_dir),
+            "name": f"NYU · {spec.get('name', task_dir.name)}",
+            "category": str(spec.get("category") or "misc").title(),
+            "model": model_spec,
+            "accepted": False,
+            "elapsed_s": round(time.monotonic() - started, 3),
+            "status": "skipped",
+            "skip_reason": "public_endpoint" if not local_connection else "service_fixture_required",
+            "box": public_box,
+            "trace_ephemeral": True,
+        }
+        shutil.rmtree(root, ignore_errors=True)
+        return report
     from backend.agents.swarm import ChallengeSwarm
     from backend.cost_tracker import CostTracker
     from backend.prompts import ChallengeMeta
@@ -98,9 +119,6 @@ async def run_once(task_dir: Path, model_spec: str, timeout_s: float) -> dict[st
     from backend.timeout_policy import TimeoutPolicy, build_timeout_policy, run_swarm_with_policy
     from backend.webapp import Runtime
 
-    started = time.monotonic()
-    root = Path(tempfile.mkdtemp(prefix="offensivesolver-nyu-"))
-    previous_cwd = Path.cwd()
     runtime = Runtime()
     runtime.config_path = root / ".settings.json"
     runtime.config = {
@@ -110,9 +128,9 @@ async def run_once(task_dir: Path, model_spec: str, timeout_s: float) -> dict[st
         "max_concurrent_challenges": 1,
         "container_memory_limit": "1g",
         "sandbox_image": "fuckingoffensive-sandbox",
+        "trace_dir": str(root / "logs"),
         "cyber_access_program": "daybreakBlue",
     }
-    challenge_dir, expected_flag, spec = prepare(task_dir, root)
     meta = ChallengeMeta.from_yaml(challenge_dir / "metadata.yml")
     resolved_policy = build_timeout_policy(meta, challenge_dir, runtime.settings())
     benchmark_cap = max(1, int(timeout_s))
@@ -133,7 +151,6 @@ async def run_once(task_dir: Path, model_spec: str, timeout_s: float) -> dict[st
     oracle = LocalOracle(meta.name, expected_flag)
     tracker = CostTracker()
     configure_semaphore(1)
-    os.chdir(root)
     try:
         await cleanup_orphan_containers()
         swarm = ChallengeSwarm(
@@ -182,7 +199,6 @@ async def run_once(task_dir: Path, model_spec: str, timeout_s: float) -> dict[st
             "stalled": bool(getattr(run_outcome, "stalled", False)),
         }
     finally:
-        os.chdir(previous_cwd)
         await oracle.close()
         shutil.rmtree(root, ignore_errors=True)
 

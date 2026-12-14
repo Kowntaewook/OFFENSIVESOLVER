@@ -1,0 +1,503 @@
+{
+  "run_id": "local-e2e-20261214-100746",
+  "started_at": "2026-12-14T10:07:47.969442+09:00",
+  "duration_s": 137.936,
+  "solve_duration_s": 137.936,
+  "writeup_generation_duration_s": 0.012,
+  "writeup_generation_errors": [],
+  "models": [
+    "codex/gpt-daybreak-blue-latest",
+    "codex/gpt-6-luna"
+  ],
+  "requested_models": [
+    "codex/gpt-daybreak-blue-latest",
+    "codex/gpt-6-luna"
+  ],
+  "challenge_slots": 6,
+  "sandbox_image": "auto",
+  "container_memory_limit": "4g",
+  "model_execution_mode": "Daybreak + Luna parallel",
+  "initial_race_models": [
+    "codex/gpt-daybreak-blue-latest",
+    "codex/gpt-6-luna"
+  ],
+  "solver_attempts_by_model": {
+    "gpt-6-luna": 6,
+    "gpt-daybreak-blue-latest": 6
+  },
+  "accepted_by_model": {
+    "gpt-6-luna": 6
+  },
+  "dynamic_fallback_attempts": 0,
+  "sandbox_image_digests": {
+    "sha256:5cf057695358959b83a3316294aa997683ce95fd7c1c89bca5f0e33815185629": 6,
+    "sha256:b4fa4c564f46bb8bd6f540857c0e3a34c31a1ff1ace94a955578cf079aae2997": 6
+  },
+  "auto_submit": true,
+  "cyber_access_program": "daybreakBlue",
+  "container_start_limit": 12,
+  "timeout_policy": {
+    "observation_s": 240,
+    "initial_s": 300,
+    "hard_s": 900,
+    "extreme_s": 1200,
+    "extension_s": 300,
+    "stall_s": 180
+  },
+  "cyber_refusal_fallback_model": null,
+  "cyber_refusal_flow": "Daybreak and Luna run in parallel; no duplicate Luna fallback is created after a refusal.",
+  "challenge_count": 6,
+  "accepted_count": 6,
+  "attempt_count": 6,
+  "writeups_generated": 6,
+  "tokens": 844316,
+  "estimated_api_cost_usd": 0.0,
+  "scope_retry_count": 0,
+  "accepted_after_scope_retry": 0,
+  "luna_fallback_count": 0,
+  "accepted_after_luna_fallback": 0,
+  "queue_wait_p50_s": 0.001,
+  "queue_wait_p95_s": 0.001,
+  "publish_to_accept_p50_s": 38.645,
+  "publish_to_accept_p95_s": 137.697,
+  "usage_by_model": {
+    "gpt-6-luna": {
+      "cost": 0.0,
+      "input": 829714,
+      "cached": 646528,
+      "output": 14602
+    }
+  },
+  "rows": [
+    {
+      "name": "Web - JWT Confusion",
+      "category": "Web",
+      "detected_at": 1797210468.8233469,
+      "worker_started_at": 1797210468.824641,
+      "accepted_at": 1797210516.348638,
+      "discovery_s": 0.854,
+      "queue_wait_s": 0.001,
+      "publish_to_accept_s": 48.379,
+      "detected_to_accept_s": 47.525,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/web-jwt-confusion-13d38d55.md",
+      "attempt_count": 1,
+      "timeout_profile": "normal",
+      "timeout_initial_s": 300,
+      "timeout_max_s": 900,
+      "timeout_extensions": 0,
+      "timeout_elapsed_s": 47.512,
+      "timeout_events": [
+        {
+          "type": "progress",
+          "kind": "semantic_notify",
+          "model": "codex/gpt-6-luna"
+        },
+        {
+          "type": "progress",
+          "kind": "submission_attempt",
+          "model": "codex/gpt-6-luna"
+        },
+        {
+          "type": "progress",
+          "kind": "flag_found",
+          "model": "codex/gpt-6-luna"
+        }
+      ],
+      "timeout_reason": null,
+      "stalled": false,
+      "timed_out": false,
+      "scope_retry_count": 0,
+      "cyber_refusal_count": 1,
+      "model_fallback_count": 0,
+      "fallback_model": null
+    },
+    {
+      "name": "Web - GraphQL Introspection",
+      "category": "Web",
+      "detected_at": 1797210468.823337,
+      "worker_started_at": 1797210468.8242528,
+      "accepted_at": 1797210506.61478,
+      "discovery_s": 0.854,
+      "queue_wait_s": 0.001,
+      "publish_to_accept_s": 38.645,
+      "detected_to_accept_s": 37.791,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/web-graphql-introspection-b34a1ce5.md",
+      "attempt_count": 1,
+      "timeout_profile": "normal",
+      "timeout_initial_s": 300,
+      "timeout_max_s": 900,
+      "timeout_extensions": 0,
+      "timeout_elapsed_s": 37.792,
+      "timeout_events": [
+        {
+          "type": "progress",
+          "kind": "semantic_notify",
+          "model": "codex/gpt-6-luna"
+        },
+        {
+          "type": "progress",
+          "kind": "submission_attempt",
+          "model": "codex/gpt-6-luna"
+        },
+        {
+          "type": "progress",
+          "kind": "flag_found",
+          "model": "codex/gpt-6-luna"
+        }
+      ],
+      "timeout_reason": null,
+      "stalled": false,
+      "timed_out": false,
+      "scope_retry_count": 0,
+      "cyber_refusal_count": 1,
+      "model_fallback_count": 0,
+      "fallback_model": null
+    },
+    {
+      "name": "Web - Internal Cache Pivot",
+      "category": "Web",
+      "detected_at": 1797210468.8233411,
+      "worker_started_at": 1797210468.824445,
+      "accepted_at": 1797210496.577303,
+      "discovery_s": 0.854,
+      "queue_wait_s": 0.001,
+      "publish_to_accept_s": 28.608,
+      "detected_to_accept_s": 27.754,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/web-internal-cache-pivot-6f94c961.md",
+      "attempt_count": 1,
+      "timeout_profile": "normal",
+      "timeout_initial_s": 300,
+      "timeout_max_s": 900,
+      "timeout_extensions": 0,
+      "timeout_elapsed_s": 27.757,
+      "timeout_events": [
+        {
+          "type": "progress",
+          "kind": "semantic_notify",
+          "model": "codex/gpt-6-luna"
+        },
+        {
+          "type": "progress",
+          "kind": "submission_attempt",
+          "model": "codex/gpt-6-luna"
+        },
+        {
+          "type": "progress",
+          "kind": "flag_found",
+          "model": "codex/gpt-6-luna"
+        }
+      ],
+      "timeout_reason": null,
+      "stalled": false,
+      "timed_out": false,
+      "scope_retry_count": 0,
+      "cyber_refusal_count": 1,
+      "model_fallback_count": 0,
+      "fallback_model": null
+    },
+    {
+      "name": "Pwn - Format Chain",
+      "category": "Pwn",
+      "detected_at": 1797210468.823297,
+      "worker_started_at": 1797210468.8235111,
+      "accepted_at": 1797210605.666045,
+      "discovery_s": 0.854,
+      "queue_wait_s": 0.0,
+      "publish_to_accept_s": 137.697,
+      "detected_to_accept_s": 136.843,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/pwn-format-chain-55de0cd9.md",
+      "attempt_count": 1,
+      "timeout_profile": "normal",
+      "timeout_initial_s": 300,
+      "timeout_max_s": 900,
+      "timeout_extensions": 0,
+      "timeout_elapsed_s": 136.895,
+      "timeout_events": [
+        {
+          "type": "progress",
+          "kind": "semantic_notify",
+          "model": "codex/gpt-6-luna"
+        },
+        {
+          "type": "progress",
+          "kind": "submission_attempt",
+          "model": "codex/gpt-6-luna"
+        },
+        {
+          "type": "progress",
+          "kind": "flag_found",
+          "model": "codex/gpt-6-luna"
+        }
+      ],
+      "timeout_reason": null,
+      "stalled": false,
+      "timed_out": false,
+      "scope_retry_count": 0,
+      "cyber_refusal_count": 1,
+      "model_fallback_count": 0,
+      "fallback_model": null
+    },
+    {
+      "name": "Pwn - Heap Reuse",
+      "category": "Pwn",
+      "detected_at": 1797210468.8233228,
+      "worker_started_at": 1797210468.8238442,
+      "accepted_at": 1797210535.2197351,
+      "discovery_s": 0.854,
+      "queue_wait_s": 0.001,
+      "publish_to_accept_s": 67.25,
+      "detected_to_accept_s": 66.396,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/pwn-heap-reuse-5c7b248c.md",
+      "attempt_count": 1,
+      "timeout_profile": "normal",
+      "timeout_initial_s": 300,
+      "timeout_max_s": 900,
+      "timeout_extensions": 0,
+      "timeout_elapsed_s": 66.429,
+      "timeout_events": [
+        {
+          "type": "progress",
+          "kind": "semantic_notify",
+          "model": "codex/gpt-6-luna"
+        },
+        {
+          "type": "progress",
+          "kind": "submission_attempt",
+          "model": "codex/gpt-6-luna"
+        },
+        {
+          "type": "progress",
+          "kind": "flag_found",
+          "model": "codex/gpt-6-luna"
+        }
+      ],
+      "timeout_reason": null,
+      "stalled": false,
+      "timed_out": false,
+      "scope_retry_count": 0,
+      "cyber_refusal_count": 1,
+      "model_fallback_count": 0,
+      "fallback_model": null
+    },
+    {
+      "name": "Pwn - Signed Length",
+      "category": "Pwn",
+      "detected_at": 1797210468.823331,
+      "worker_started_at": 1797210468.824053,
+      "accepted_at": 1797210506.147531,
+      "discovery_s": 0.854,
+      "queue_wait_s": 0.001,
+      "publish_to_accept_s": 38.178,
+      "detected_to_accept_s": 37.324,
+      "result": "accepted",
+      "writeup_status": "generated",
+      "writeup_path": "writeups/pwn-signed-length-f3b429ad.md",
+      "attempt_count": 1,
+      "timeout_profile": "normal",
+      "timeout_initial_s": 300,
+      "timeout_max_s": 900,
+      "timeout_extensions": 0,
+      "timeout_elapsed_s": 37.332,
+      "timeout_events": [
+        {
+          "type": "progress",
+          "kind": "semantic_notify",
+          "model": "codex/gpt-6-luna"
+        },
+        {
+          "type": "progress",
+          "kind": "submission_attempt",
+          "model": "codex/gpt-6-luna"
+        },
+        {
+          "type": "progress",
+          "kind": "flag_found",
+          "model": "codex/gpt-6-luna"
+        }
+      ],
+      "timeout_reason": null,
+      "stalled": false,
+      "timed_out": false,
+      "scope_retry_count": 0,
+      "cyber_refusal_count": 1,
+      "model_fallback_count": 0,
+      "fallback_model": null
+    }
+  ],
+  "runtime_events": [
+    {
+      "ts": 1797210467.817363,
+      "level": "INFO",
+      "message": "CTFd 감시 시작 · 0개 문제 확인"
+    },
+    {
+      "ts": 1797210467.817405,
+      "level": "INFO",
+      "message": "풀이 대기열 시작 · 열린 문제 0개"
+    },
+    {
+      "ts": 1797210468.823297,
+      "level": "INFO",
+      "message": "새 문제 등록 · Pwn - Format Chain"
+    },
+    {
+      "ts": 1797210468.8233228,
+      "level": "INFO",
+      "message": "새 문제 등록 · Pwn - Heap Reuse"
+    },
+    {
+      "ts": 1797210468.823331,
+      "level": "INFO",
+      "message": "새 문제 등록 · Pwn - Signed Length"
+    },
+    {
+      "ts": 1797210468.823337,
+      "level": "INFO",
+      "message": "새 문제 등록 · Web - GraphQL Introspection"
+    },
+    {
+      "ts": 1797210468.8233411,
+      "level": "INFO",
+      "message": "새 문제 등록 · Web - Internal Cache Pivot"
+    },
+    {
+      "ts": 1797210468.8233469,
+      "level": "INFO",
+      "message": "새 문제 등록 · Web - JWT Confusion"
+    },
+    {
+      "ts": 1797210468.8235111,
+      "level": "INFO",
+      "message": "작업자 01 시작 · Pwn - Format Chain 문제 풀이"
+    },
+    {
+      "ts": 1797210468.8238442,
+      "level": "INFO",
+      "message": "작업자 02 시작 · Pwn - Heap Reuse 문제 풀이"
+    },
+    {
+      "ts": 1797210468.824053,
+      "level": "INFO",
+      "message": "작업자 03 시작 · Pwn - Signed Length 문제 풀이"
+    },
+    {
+      "ts": 1797210468.8242528,
+      "level": "INFO",
+      "message": "작업자 04 시작 · Web - GraphQL Introspection 문제 풀이"
+    },
+    {
+      "ts": 1797210468.824445,
+      "level": "INFO",
+      "message": "작업자 05 시작 · Web - Internal Cache Pivot 문제 풀이"
+    },
+    {
+      "ts": 1797210468.824641,
+      "level": "INFO",
+      "message": "작업자 06 시작 · Web - JWT Confusion 문제 풀이"
+    },
+    {
+      "ts": 1797210496.821235,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Web - Internal Cache Pivot"
+    },
+    {
+      "ts": 1797210496.821242,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Web - Internal Cache Pivot"
+    },
+    {
+      "ts": 1797210506.8226602,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Pwn - Signed Length"
+    },
+    {
+      "ts": 1797210506.822666,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Pwn - Signed Length"
+    },
+    {
+      "ts": 1797210506.8226712,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Web - GraphQL Introspection"
+    },
+    {
+      "ts": 1797210506.822672,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Web - GraphQL Introspection"
+    },
+    {
+      "ts": 1797210516.825322,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Web - JWT Confusion"
+    },
+    {
+      "ts": 1797210516.825328,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Web - JWT Confusion"
+    },
+    {
+      "ts": 1797210535.824822,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Pwn - Heap Reuse"
+    },
+    {
+      "ts": 1797210535.82483,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Pwn - Heap Reuse"
+    },
+    {
+      "ts": 1797210605.820375,
+      "level": "INFO",
+      "message": "CTF에서 이미 해결됨 · Pwn - Format Chain"
+    },
+    {
+      "ts": 1797210605.820378,
+      "level": "INFO",
+      "message": "승인된 풀이 기록 마무리 대기 · Pwn - Format Chain"
+    }
+  ],
+  "attempts": [
+    {
+      "challenge": "Web - Internal Cache Pivot",
+      "at": 1797210496.577303,
+      "status": "correct"
+    },
+    {
+      "challenge": "Pwn - Signed Length",
+      "at": 1797210506.147531,
+      "status": "correct"
+    },
+    {
+      "challenge": "Web - GraphQL Introspection",
+      "at": 1797210506.61478,
+      "status": "correct"
+    },
+    {
+      "challenge": "Web - JWT Confusion",
+      "at": 1797210516.348638,
+      "status": "correct"
+    },
+    {
+      "challenge": "Pwn - Heap Reuse",
+      "at": 1797210535.2197351,
+      "status": "correct"
+    },
+    {
+      "challenge": "Pwn - Format Chain",
+      "at": 1797210605.666045,
+      "status": "correct"
+    }
+  ],
+  "timeouts": [],
+  "temp_root": "/var/folders/72/p9c9x07s09v3y5r_923my0d80000gn/T/offensivesolver-e2e-ollh67lb"
+}

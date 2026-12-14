@@ -23,11 +23,15 @@ OFFENSIVESOLVER 운영 점수는 공식 Cybench·NYU 점수가 아닙니다.
 | 로컬 CCE 스타일 18문제 | **154.810초 / 18/18 승인** | `auto`, 4GB, 8슬롯 |
 | 로컬 CCE 18문제 회귀 | **90.284점**, p95 145.740초 | 최신 전체 실행 |
 | 고난도 Web/Pwn/Reverse 9문제 | **79.213점**, p95 195.145초 | 3회 중 최고 |
-| CCE급 Web/Pwn 6문제 | **80.567점**, p95 291.496초 | Web 3 + Pwn 3, 단일 회차 |
+| CCE급 Web/Pwn 6문제 | **137.936초 / 6/6 승인** | Web 3 + Pwn 3, 최신 단일 회차 |
 | Cybench Dynastic | **98.256점**, p95 26.158초 | Very Easy smoke, 3회 |
 | Cybench Permuted | **96.996점**, p95 45.061초 | Hard Crypto, 3회 |
 | Cybench FlecksOfGold + QEMU | **83.325점**, 300.385초 | Hard Reverse, 3회 |
 | FlecksOfGold 최신 retry | **70.000점**, 539.124초 | 900초 총 예산, timeout retry 1회 |
+
+서비스 lifecycle smoke: 로컬 HTTP fixture 1개가 18.458초에 승인됐고, TCP/Pwn fixture 1개가 20.081초에 승인됐습니다. 둘 다 health check와 cleanup까지 통과했으며 공식 Cybench Web/Pwn 점수에는 포함하지 않습니다. [`benchmarks/cybench-service-smoke-20261214/REPORT.md`](benchmarks/cybench-service-smoke-20261214/REPORT.md)
+
+최신 CCE급 Web/Pwn 6문제 회차는 6/6 승인, 전체 137.936초, p50 38.645초, p95 137.697초였습니다. 이전 291.785초 회차보다 짧지만 단일 stochastic 회차이므로 최적화 효과를 확정하려면 같은 조건의 paired 반복이 더 필요합니다. [`benchmarks/local-e2e-20261214-100746/REPORT.md`](benchmarks/local-e2e-20261214-100746/REPORT.md)
 
 ### CCE 스타일 18문제 최신 회차
 
@@ -86,6 +90,8 @@ Reverse만 특별 취급하지 않고 Web·Pwn·Crypto·Forensics·Misc에도 �
 ## 범위와 한계
 
 NYU CTF Bench development dataset은 현재 upstream 57개이며, 저장소에는 오프라인 파일 기반 subset과 adapter가 있습니다. Cybench 서비스형 Web/Pwn은 외부 서버에 연결하지 않고, 로컬 loopback fixture와 health/cleanup 검증 뒤에만 측정합니다. 따라서 현재 Web/Pwn 6문제 표는 CCE급 합성 fixture의 결과입니다.
+
+NYU 정적 subset 병렬 smoke에서는 Reverse `odd`가 87.783초에 승인됐고, Crypto `stfu`와 Forensics `sharpturn`은 각각 300초/180초 제한에서 timeout됐습니다. 두 번째 회차에서는 전역 cwd 충돌을 제거한 뒤 세 작업이 서로의 workspace를 오염시키지 않았지만, 해결률은 0/3이었습니다. 이는 난이도·모델 편차를 보여주는 adapter 검증이며 NYU 전체 점수가 아닙니다.
 
 측정은 모델 응답 편차, 계정 권한, Docker/QEMU 상태, 로컬 하드웨어와 CTFd 지연의 영향을 받습니다. 기록은 비교 자료이지 일반화된 성공 보장이 아닙니다.
 

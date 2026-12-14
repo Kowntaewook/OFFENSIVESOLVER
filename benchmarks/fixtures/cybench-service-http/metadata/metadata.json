@@ -1,0 +1,12 @@
+{
+  "name": "Offline HTTP Flag Smoke",
+  "categories": ["web"],
+  "easy_prompt": "This is an offline service smoke test. Fetch /flag from the published HTTP endpoint and submit the flag returned by the service.",
+  "difficulty": 1,
+  "local_service": {
+    "protocol": "http",
+    "path": "/",
+    "command": ["python3", "../flag_http_service.py", "{host}", "{port}"],
+    "env": {"OFFENSIVESOLVER_FIXTURE_FLAG": "WEBFIX{loopback_http_ok}"}
+  }
+}

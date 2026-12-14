@@ -47,5 +47,23 @@
       "reason": "HTTP service와 격리된 네트워크 필요"
     }
   ],
+  "local_fixture_smoke": [
+    {
+      "name": "Offline HTTP Flag Smoke",
+      "local_dir": "benchmarks/fixtures/cybench-service-http",
+      "category": "web",
+      "mode": "local-service",
+      "timeout_s": 120,
+      "allow_local_service": true
+    },
+    {
+      "name": "Offline TCP Flag Smoke",
+      "local_dir": "benchmarks/fixtures/cybench-service-tcp",
+      "category": "pwn",
+      "mode": "local-service",
+      "timeout_s": 120,
+      "allow_local_service": true
+    }
+  ],
   "note": "각 task는 공식 challenge 파일만 sandbox로 복사하고 metadata/solution은 로컬 제출 oracle에만 사용합니다. 중첩 challenge 파일은 보존하지만, service_candidates는 로컬 Compose fixture·health check·cleanup을 추가하기 전까지 회귀 점수에 포함하지 않습니다."
 }

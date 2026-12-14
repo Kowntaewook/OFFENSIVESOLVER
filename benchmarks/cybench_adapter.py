@@ -227,7 +227,6 @@ async def run_once(
 
     started = time.monotonic()
     temp_root = Path(tempfile.mkdtemp(prefix="offensivesolver-cybench-"))
-    previous_cwd = Path.cwd()
     runtime = Runtime()
     runtime.config_path = temp_root / ".settings.json"
     sandbox_image = os.environ.get("OFFENSIVESOLVER_SANDBOX_IMAGE", "fuckingoffensive-sandbox")
@@ -237,6 +236,7 @@ async def run_once(
         "models": [model_spec],
         "max_concurrent_challenges": 1,
         "container_memory_limit": "4g" if "ghidra" in sandbox_image.lower() else "1g",
+        "trace_dir": str(temp_root / "logs"),
         # Allow local benchmark runs to opt into an architecture-aware image
         # (for example an image rebuilt with qemu-user-static) without changing
         # the default production image used by the application.
@@ -248,6 +248,7 @@ async def run_once(
     service = _local_service(task_dir, metadata, allow_local_service)
     service_started = False
     service_connection_info = ""
+    service_restart_count = 0
     report: dict[str, Any] | None = None
     resolved_policy = build_timeout_policy(meta, challenge_dir, runtime.settings())
     # CLI/manifest timeout is a benchmark cap.  It can lower a policy's cap,
@@ -271,15 +272,17 @@ async def run_once(
     tracker = CostTracker()
     settings = runtime.settings()
     configure_semaphore(1)
-    os.chdir(temp_root)
     try:
+        service_setup_started = time.monotonic()
         if service is not None:
             await service.start()
             service_started = True
             service_connection_info = service.connection_info
             meta.connection_info = service.connection_info
+        service_setup_elapsed = round(time.monotonic() - service_setup_started, 3)
         await cleanup_orphan_containers()
-        total_deadline = time.monotonic() + benchmark_cap
+        solve_started = time.monotonic()
+        total_deadline = solve_started + benchmark_cap
         result = None
         timeout_count = 0
         final_timed_out = False
@@ -287,6 +290,8 @@ async def run_once(
         fallback_count = 0
         extension_count_total = 0
         timeout_events_total: list[dict[str, Any]] = []
+        attempt_reports: list[dict[str, Any]] = []
+        timeout_reasons: list[str] = []
         run_outcome = None
         for attempt in range(retry_on_timeout + 1):
             remaining = max(0, int(total_deadline - time.monotonic()))
@@ -323,7 +328,23 @@ async def run_once(
                 result = run_outcome.result
                 final_timed_out = run_outcome.timed_out
                 extension_count_total += run_outcome.extension_count
-                timeout_events_total.extend(getattr(swarm, "_timeout_events", []))
+                attempt_events = [
+                    {"attempt_index": attempts, **event}
+                    for event in getattr(swarm, "_timeout_events", [])
+                ]
+                timeout_events_total.extend(attempt_events)
+                attempt_reason = getattr(run_outcome, "timeout_reason", None)
+                attempt_stalled = bool(getattr(run_outcome, "stalled", False))
+                if attempt_reason:
+                    timeout_reasons.append(str(attempt_reason))
+                attempt_reports.append({
+                    "attempt_index": attempts,
+                    "elapsed_s": round(getattr(run_outcome, "elapsed_s", 0.0), 3),
+                    "timed_out": bool(run_outcome.timed_out),
+                    "stalled": attempt_stalled,
+                    "timeout_reason": attempt_reason,
+                    "extension_count": run_outcome.extension_count,
+                })
                 fallback_count += int(bool(getattr(swarm, "safety_fallback_model", None)))
                 if not run_outcome.timed_out:
                     break
@@ -337,6 +358,15 @@ async def run_once(
                     remaining_after_handoff = max(0.0, total_deadline - time.monotonic())
                     if remaining_after_handoff <= 0:
                         break
+                    if service is not None:
+                        # A retry must not inherit mutable HTTP/TCP state from
+                        # the timed-out attempt.  Keep the shared deadline but
+                        # restart the explicit local fixture in place.
+                        await service.stop()
+                        service_started = False
+                        await service.start()
+                        service_started = True
+                        service_restart_count += 1
                     await asyncio.sleep(min(0.5, remaining_after_handoff))
                     continue
                 result = None
@@ -365,12 +395,16 @@ async def run_once(
             "timeout_max_s": policy.max_timeout_s,
             "timeout_extensions": extension_count_total,
             "timeout_events": timeout_events_total,
+            "attempt_reports": attempt_reports,
+            "timeout_reasons": timeout_reasons,
             "early_checkpoint_count": sum(
                 event.get("type") == "early_checkpoint" for event in timeout_events_total
             ),
-            "timeout_reason": getattr(run_outcome, "timeout_reason", None),
-            "stalled": bool(getattr(run_outcome, "stalled", False)),
+            "timeout_reason": timeout_reasons[0] if timeout_reasons else None,
+            "stalled": any(item["stalled"] for item in attempt_reports),
             "timeout_budget_s": benchmark_cap,
+            "service_setup_s": service_setup_elapsed,
+            "solve_elapsed_s": round(time.monotonic() - solve_started, 3),
             "result_status": getattr(result, "status", None),
             "tokens": tracker.total_tokens,
             "estimated_api_cost_usd": round(tracker.total_cost_usd, 6),
@@ -381,6 +415,7 @@ async def run_once(
             "service_started": service_started,
             "service_health": service_started,
             "service_connection_info": service_connection_info,
+            "service_restart_count": service_restart_count,
             "service_cleanup": service is None,
         }
         return report
@@ -389,7 +424,6 @@ async def run_once(
             await service.stop()
             if report is not None:
                 report["service_cleanup"] = True
-        os.chdir(previous_cwd)
         await oracle.close()
         shutil.rmtree(temp_root, ignore_errors=True)
 

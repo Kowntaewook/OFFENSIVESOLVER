@@ -216,7 +216,11 @@ class CodexSolver:
         )
         self.use_vision = supports_vision(model_spec)
         self.loop_detector = LoopDetector()
-        self.tracer = SolverTracer(meta.name, self.model_id)
+        self.tracer = SolverTracer(
+            meta.name,
+            self.model_id,
+            log_dir=str(getattr(settings, "trace_dir", "logs")),
+        )
         self.agent_name = f"{meta.name}/{self.model_id}"
 
         self._proc: asyncio.subprocess.Process | None = None
@@ -659,6 +663,10 @@ class CodexSolver:
                     "Stop probing, locally validate it if needed, then call submit_flag immediately."
                 )
                 self.tracer.event("candidate_observed", candidate=self._pending_candidate, tool=tool_name, step=self._step_count)
+                if self.notify_coordinator:
+                    await self.notify_coordinator(
+                        f"Candidate observed from {tool_name}; validate before another probe."
+                    )
             elif tool_name == "submit_flag":
                 if any(marker in result_text for marker in CORRECT_MARKERS):
                     self._pending_candidate = None

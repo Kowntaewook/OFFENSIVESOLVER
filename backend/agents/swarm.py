@@ -132,7 +132,7 @@ class ChallengeSwarm:
     def _make_notify_fn(self, model_spec: str):
         """Create a callback that pushes solver messages to the coordinator inbox."""
         async def _notify(message: str) -> None:
-            self._timeout_events.append({"type": "progress", "model": model_spec, "kind": "notify"})
+            self.mark_progress("semantic_notify", model_spec)
             if self.coordinator_inbox:
                 self.coordinator_inbox.put_nowait(
                     f"[{self.meta.name}/{model_spec}] {message}"
@@ -383,11 +383,24 @@ class ChallengeSwarm:
                     consecutive_errors = 0
 
                 bump_count += 1
+                # A short, configurable cooldown keeps a bounded bump from
+                # becoming the dominant source of tail latency.  The old
+                # fixed 30/60/90-second sequence was especially expensive
+                # when both model lanes returned GAVE_UP without new work.
+                from backend.config import solver_bump_cooldown
+
+                cooldown = solver_bump_cooldown(self.settings, bump_count)
+                self._timeout_events.append({
+                    "type": "bump_scheduled",
+                    "model": model_spec,
+                    "bump_count": bump_count,
+                    "cooldown_s": round(cooldown, 3),
+                })
                 # Cooldown between bumps — check cancellation during wait
                 try:
                     await asyncio.wait_for(
                         self.cancel_event.wait(),
-                        timeout=min(bump_count * 30, 300),
+                        timeout=cooldown,
                     )
                     break  # cancelled during cooldown
                 except TimeoutError:

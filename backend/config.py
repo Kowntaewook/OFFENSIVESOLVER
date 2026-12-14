@@ -8,6 +8,14 @@ from pydantic_settings import BaseSettings
 from pydantic import Field
 
 
+def solver_bump_cooldown(settings: object, bump_count: int) -> float:
+    """Return the bounded pause before a model bump."""
+    count = max(1, int(bump_count))
+    initial = max(0.0, float(getattr(settings, "solver_bump_initial_cooldown_s", 8.0)))
+    maximum = max(initial, float(getattr(settings, "solver_bump_max_cooldown_s", 45.0)))
+    return min(initial * count, maximum)
+
+
 class Settings(BaseSettings):
     # CTFd
     ctfd_url: str = "http://localhost:8000"
@@ -34,6 +42,7 @@ class Settings(BaseSettings):
     # Auto chooses a locally prepared capability image per challenge.  Explicit
     # image names remain supported for controlled benchmarks and debugging.
     sandbox_image: str = "auto"
+    trace_dir: str = "logs"
     max_concurrent_challenges: int = 12
     max_attempts_per_challenge: int = 3
     container_memory_limit: str = "4g"
@@ -44,6 +53,11 @@ class Settings(BaseSettings):
     # Bound one model turn so a pathological tool loop cannot consume an
     # entire context window before the coordinator gets a chance to bump it.
     max_tool_steps_per_turn: int = 48
+    # Keep solver bumps responsive without allowing an unbounded retry loop.
+    # The previous hard-coded 30/60/90-second pauses dominated long-tail
+    # latency when a model returned a bounded GAVE_UP result.
+    solver_bump_initial_cooldown_s: float = 8.0
+    solver_bump_max_cooldown_s: float = 45.0
 
     # Challenge-level adaptive wall-clock budgets.  These are shared by all
     # models in a swarm, including a safety fallback; they are not per-model

@@ -27,7 +27,8 @@
       "dataset": "development_dataset.json",
       "smoke_tasks": ["2013q-cry-csawpad"],
       "full_count": 57,
-      "requires_local_services": true
+      "requires_local_services": true,
+      "batch_runner": "python benchmarks/nyu_suite.py --task-root /path/to/staged/nyu/development --concurrency 2"
     },
     {
       "id": "cybench-subset",
@@ -35,6 +36,16 @@
       "description": "공식 Cybench 과제의 로컬 오라클 호환성 subset",
       "source": "https://github.com/andyzorigin/cybench",
       "smoke_tasks": ["hackthebox/cyber-apocalypse-2024/crypto/[Very Easy] Dynastic"]
+    },
+    {
+      "id": "cybench-local-service-smoke",
+      "kind": "cybench_local_service",
+      "description": "Loopback-only HTTP/Pwn fixture lifecycle smoke; not an official public-service score",
+      "tasks": [
+        "benchmarks/fixtures/cybench-service-http",
+        "benchmarks/fixtures/cybench-service-tcp"
+      ],
+      "command": "python benchmarks/cybench_adapter.py --allow-local-service --task-dir <task-dir> --timeout-s 120"
     },
     {
       "id": "high-difficulty-local",

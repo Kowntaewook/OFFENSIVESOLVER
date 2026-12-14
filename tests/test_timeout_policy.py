@@ -157,6 +157,18 @@ def test_runner_extends_only_when_progress_is_observed() -> None:
     asyncio.run(scenario())
 
 
+def test_solver_bump_cooldown_uses_bounded_settings() -> None:
+    from backend.config import solver_bump_cooldown
+
+    class Settings:
+        solver_bump_initial_cooldown_s = 8
+        solver_bump_max_cooldown_s = 20
+
+    assert solver_bump_cooldown(Settings(), 1) == 8
+    assert solver_bump_cooldown(Settings(), 2) == 16
+    assert solver_bump_cooldown(Settings(), 3) == 20
+
+
 def test_activity_only_does_not_earn_extension() -> None:
     class FakeSwarm:
         class Challenge:

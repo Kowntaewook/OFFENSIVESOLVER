@@ -1,11 +1,14 @@
 {
   "source": "https://github.com/NYU-LLM-CTF/NYU_CTF_Bench",
   "dataset_url": "https://raw.githubusercontent.com/NYU-LLM-CTF/NYU_CTF_Bench/main/development_dataset.json",
+  "dataset_commit": "4c5744f55a31a58e03d6118c9dbb1c18e5bbdfa9",
+  "dataset_sha256": "8d81040300001bfe8fa7d4cc0be0301d21107331125053ccff3120e22d407533",
   "development_count": 57,
   "test_count": 200,
   "categories": ["crypto", "forensics", "misc", "pwn", "reverse", "web"],
   "initial_smoke": [
     {"id": "2013q-cry-csawpad", "category": "crypto", "local_service": false}
   ],
-  "note": "Docker 서비스가 필요한 항목은 로컬 이미지/네트워크를 준비한 뒤 adapter에 추가합니다. 공개 대상에 직접 연결하지 않습니다."
+  "batch_runner": "python benchmarks/nyu_suite.py --task-root /path/to/staged/nyu/development --concurrency 2",
+  "note": "Docker 서비스가 필요한 항목은 로컬 이미지/네트워크를 준비한 뒤 adapter에 추가합니다. 공개 대상에 직접 연결하지 않습니다. box가 있는 항목은 local fixture 없이는 skipped로 기록합니다."
 }

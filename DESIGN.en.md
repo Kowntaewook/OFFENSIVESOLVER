@@ -38,6 +38,8 @@ Long-running challenges use a separate lane capped at roughly 25% of slots so on
 
 Service benchmarks use `benchmarks/service_runtime.py` loopback fixtures. `cybench_adapter.py --allow-local-service` is required, and only the local command declared in fixture metadata is started. Health checks precede solving and process groups are reaped on cleanup. Public endpoints and untrusted Compose files are never started automatically.
 
+The batch benchmark does not change the process-wide `cwd`; each task receives its own trace directory, so parallel NYU jobs cannot mix logs or workspace paths. NYU entries with a `box` are reported as `skipped` unless an explicit local service fixture exists.
+
 ## Data and security
 
 - Solver containers use a read-only root filesystem and bounded CPU, memory, and process limits.

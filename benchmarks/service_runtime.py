@@ -48,6 +48,13 @@ class ServiceSpec:
             raise ValueError("benchmark services must bind to loopback")
         if not self.command or any(not str(part) for part in self.command):
             raise ValueError("service command must be a non-empty argv list")
+        command_text = " ".join(str(part) for part in self.command)
+        if "0.0.0.0" in command_text or "[::]" in command_text:
+            raise ValueError("service command declares a wildcard bind")
+        if "{host}" not in command_text and not any(
+            token in command_text for token in ("127.0.0.1", "localhost")
+        ):
+            raise ValueError("service command must declare a loopback bind")
         if not 0 <= self.port <= 65535:
             raise ValueError("service port must be between 0 and 65535")
         if self.readiness_timeout_s <= 0 or self.readiness_interval_s <= 0:

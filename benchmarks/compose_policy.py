@@ -89,6 +89,15 @@ def validate_compose_file(compose_file: str | Path, fixture_root: str | Path | N
         raise ComposePolicyError(f"could not read compose file: {exc}") from exc
     if not isinstance(document, dict) or not isinstance(document.get("services"), dict) or not document["services"]:
         raise ComposePolicyError("compose file must declare at least one service")
+    top_networks = document.get("networks") or {}
+    if not isinstance(top_networks, dict) or not top_networks:
+        raise ComposePolicyError("compose fixture must define an internal network")
+    for name, config in top_networks.items():
+        if not isinstance(config, dict) or config.get("external"):
+            raise ComposePolicyError(f"compose file uses an external or invalid network {name!r}")
+        if config.get("internal") is not True:
+            raise ComposePolicyError(f"compose network {name!r} must set internal: true")
+    internal_networks = set(top_networks)
     for name, service in document["services"].items():
         if not isinstance(service, dict):
             raise ComposePolicyError(f"service {name!r} must be an object")
@@ -102,18 +111,23 @@ def validate_compose_file(compose_file: str | Path, fixture_root: str | Path | N
         _check_ports(str(name), service.get("ports"))
         _check_volumes(str(name), service.get("volumes"))
         networks = service.get("networks")
+        if networks is None:
+            raise ComposePolicyError(f"service {name!r} must attach to an internal network explicitly")
         if isinstance(networks, dict):
+            network_names = set(networks)
             for net_name, config in networks.items():
+                if net_name not in internal_networks:
+                    raise ComposePolicyError(f"service {name!r} uses an undeclared network {net_name!r}")
                 if isinstance(config, dict) and config.get("external"):
                     raise ComposePolicyError(f"service {name!r} uses external network {net_name!r}")
-    top_networks = document.get("networks") or {}
-    if not isinstance(top_networks, dict) or not top_networks:
-        raise ComposePolicyError("compose fixture must define an internal network")
-    for name, config in top_networks.items():
-        if not isinstance(config, dict) or config.get("external"):
-            raise ComposePolicyError(f"compose file uses an external or invalid network {name!r}")
-        if config.get("internal") is not True:
-            raise ComposePolicyError(f"compose network {name!r} must set internal: true")
+        elif isinstance(networks, list):
+            network_names = set(str(item) for item in networks)
+            if not all(name in internal_networks for name in network_names):
+                raise ComposePolicyError(f"service {name!r} uses an undeclared network")
+        else:
+            raise ComposePolicyError(f"service {name!r} networks must be a list or mapping")
+        if not network_names:
+            raise ComposePolicyError(f"service {name!r} must attach to an internal network")
     return {
         "compose_file": str(path),
         "services": sorted(str(name) for name in document["services"]),
