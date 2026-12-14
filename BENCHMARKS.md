@@ -142,6 +142,6 @@ NYU 정적 subset 병렬 smoke에서는 Reverse `odd`가 87.783초에 승인됐�
 
 Cybench 최신 단일 측정은 Dynastic 42.261초, Permuted 69.630초, FlecksOfGold + QEMU retry 회차 556.087초(첫 시도 stall timeout 후 재시도 승인), 로컬 HTTP/TCP fixture 26.201초/19.667초였습니다. Flecks retry를 끈 별도 회차는 277.872초에 timeout이 아니라 모델 미승인 종료로 분류됐습니다.
 
-이번 최종 회귀에서는 NYU 28개를 새로 실행하지 않았습니다. 현재 checkout에 원본 `challenge.json`과 distfiles가 없어 과거 13/28 기록을 새 결과로 재사용하지 않았으며, upstream 57개 전체도 제외했습니다. 전체 표와 원본 링크는 [`benchmarks/all-benchmarks-20261214-final/REPORT.md`](benchmarks/all-benchmarks-20261214-final/REPORT.md)에 있습니다.
+NYU development file-only 28개도 고정 source commit 기준으로 재실행했습니다. **8/28 승인, 2,506.278초 wall-clock, timeout 14, no-flag 6, error 0**이었고, Crypto 2/7·Forensics 2/9·Misc 2/2·Pwn 0/1·Reverse 2/9였습니다. 이 subset은 upstream development 57개 전체가 아니며, 최신 evidence gate·shared extension admission 조건을 사용했으므로 과거 13/28과 직접적인 성능 우열을 단정하지 않습니다. provenance와 task 목록은 [`benchmarks/manifests/nyu_development_28.json`](benchmarks/manifests/nyu_development_28.json), 원본은 [`benchmarks/nyu-development-rerun-20261214-final.json`](benchmarks/nyu-development-rerun-20261214-final.json)에 있습니다. upstream 57개 전체는 제외했습니다. 전체 표와 원본 링크는 [`benchmarks/all-benchmarks-20261214-final/REPORT.md`](benchmarks/all-benchmarks-20261214-final/REPORT.md)에 있습니다.
 
 로컬 E2E harness의 외부 deadline은 기본 1,200초로 조정했습니다. 기본 문제 hard cap(900초)과 같은 순간에 종료되어 timeout 사유가 누락되는 측정 경합을 피하기 위한 변경이며, 실제 문제별 timeout 정책 자체는 300초 초기·progress 기반 최대 900초(극한 난이도는 설정 상한)로 유지됩니다.

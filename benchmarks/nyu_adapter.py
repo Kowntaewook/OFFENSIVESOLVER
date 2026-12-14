@@ -142,6 +142,7 @@ async def run_once(
     *,
     cleanup_before_run: bool = True,
     configure_start: bool = True,
+    extension_admission: Any | None = None,
 ) -> dict[str, Any]:
     started = time.monotonic()
     root = Path(tempfile.mkdtemp(prefix="offensivesolver-nyu-"))
@@ -235,6 +236,11 @@ async def run_once(
             challenge_dir=str(challenge_dir), meta=meta, ctfd=oracle,
             cost_tracker=tracker, settings=runtime.settings(), model_specs=model_specs,
         )
+        # Match the live coordinator: progress-earned extensions share a
+        # bounded admission gate across the whole batch.  Without this, an
+        # offline NYU run could let every normal task extend independently and
+        # report queue behavior that live CTFd runs cannot reproduce.
+        swarm.extension_admission = extension_admission
         timed_out = False
         run_outcome = None
         try:

@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from backend.admission import ExtensionAdmission
 from benchmarks.nyu_adapter import DEFAULT_MODELS, normalize_category, run_once
 
 
@@ -48,12 +49,14 @@ async def run_suite(
     model: str | Sequence[str],
     timeout_s: float,
     concurrency: int,
+    extension_slots: int = 2,
 ) -> dict[str, Any]:
     """Run staged tasks with a bounded number of local solver jobs."""
     models = [model] if isinstance(model, str) else [str(item) for item in model]
     models = [item.strip() for item in models if item.strip()] or list(DEFAULT_MODELS)
     concurrency = max(1, int(concurrency))
     semaphore = asyncio.Semaphore(concurrency)
+    extension_admission = ExtensionAdmission(max(1, int(extension_slots)))
     started = time.monotonic()
 
     from backend.sandbox import cleanup_orphan_containers, configure_semaphore
@@ -73,6 +76,7 @@ async def run_suite(
                     timeout_s,
                     cleanup_before_run=False,
                     configure_start=False,
+                    extension_admission=extension_admission,
                 )
                 report["batch_status"] = "completed"
                 return report
@@ -114,6 +118,7 @@ async def run_suite(
         "sandbox_image_digests": sandbox_digests,
         "elapsed_s": round(time.monotonic() - started, 3),
         "concurrency": concurrency,
+        "extension_slots": extension_admission.limit,
         "timeout_s": timeout_s,
         "tasks": reports,
     }
@@ -125,6 +130,12 @@ def main() -> None:
     parser.add_argument("--model", action="append", dest="models")
     parser.add_argument("--timeout-s", type=float, default=900.0)
     parser.add_argument("--concurrency", type=int, default=2)
+    parser.add_argument(
+        "--extension-slots",
+        type=int,
+        default=2,
+        help="Shared progress-extension slots, matching the live coordinator",
+    )
     parser.add_argument("--category", action="append", dest="categories")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--output", type=Path)
@@ -132,7 +143,15 @@ def main() -> None:
     tasks = discover_tasks(args.task_root, args.categories)
     if args.limit is not None:
         tasks = tasks[: max(0, args.limit)]
-    report = asyncio.run(run_suite(tasks, args.models or DEFAULT_MODELS, args.timeout_s, args.concurrency))
+    report = asyncio.run(
+        run_suite(
+            tasks,
+            args.models or DEFAULT_MODELS,
+            args.timeout_s,
+            args.concurrency,
+            args.extension_slots,
+        )
+    )
     encoded = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
