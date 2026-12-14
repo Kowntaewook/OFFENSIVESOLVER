@@ -230,7 +230,12 @@ async def run_swarm_with_policy(swarm: Any, policy: TimeoutPolicy, poll_interval
                 eligible = True
                 quality = getattr(swarm, "progress_eligible_for_extension", None)
                 if callable(quality):
-                    eligible = bool(quality())
+                    try:
+                        eligible = bool(quality(extensions))
+                    except TypeError:
+                        # Compatibility with small test/fallback swarms that
+                        # expose the older zero-argument quality hook.
+                        eligible = bool(quality())
                 if progress_since_checkpoint and eligible and now - last_progress <= policy.stall_timeout_s:
                     admission = getattr(swarm, "extension_admission", None)
                     if admission is not None and not extension_slot_held:

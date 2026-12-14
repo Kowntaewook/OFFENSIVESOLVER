@@ -215,18 +215,20 @@ class ChallengeSwarm:
         })
         return True
 
-    def progress_eligible_for_extension(self) -> bool:
+    def progress_eligible_for_extension(self, extension_count: int = 0) -> bool:
         """Require enough diverse evidence before a tool-only extension.
 
         A final finding/confirmed flag is already a strong signal.  Otherwise
-        require at least three novel evidence items spanning two tool families
-        (or a workspace artifact plus a tool result).  This keeps one noisy
-        probe from buying the full long-task budget while still allowing a
-        genuinely active analysis to continue automatically.
+        The first extension requires three novel material results, which lets a
+        static-analysis solver that naturally uses one tool family continue.
+        Later extensions require two families (or a workspace artifact plus a
+        tool result), keeping one noisy probe from buying the full budget.
         """
         if self.confirmed_flag or self._progress_kind in {"solver_finding", "flag_found"}:
             return True
         tool_kinds = {kind for kind in self._evidence_kinds if kind.startswith("tool:")}
+        if extension_count == 0:
+            return len(self._evidence) >= 3 and bool(tool_kinds)
         strong_kinds = tool_kinds | ({"workspace_artifact"} if "workspace_artifact" in self._evidence_kinds else set())
         return len(self._evidence) >= 3 and len(strong_kinds) >= 2
 
