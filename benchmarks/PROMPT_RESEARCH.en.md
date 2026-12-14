@@ -23,3 +23,14 @@ Saved Reverse traces repeated `ls/file/readelf/strings` families without a new h
 ## Verification and limits
 
 `PYTHONPATH=. pytest -q` passes **63 tests with 2 skips**. This change alone is not evidence of a solve-rate or p95 improvement. Run paired A/B trials with the same image digest, models, concurrency, timeout, and extension slots, at least three repetitions, and compare acceptance, p50/p95, repeated-tool counts, extensions, and cost. Daybreak+Luna parallel execution and refusal-triggered serial fallback must be separate experimental arms.
+
+## Three-run measurement of the current prompt
+
+The same CCE Web/Reverse/Pwn slice (9 tasks), Daybreak+Luna parallel execution, six slots, `fuckingoffensive-sandbox`, and 1 GB memory were used.
+
+| Condition | Accepted | Wall | Per-task p50 | Per-task p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Historical pre-change prompt (1 run) | 9/9 | 195.147 s | 49.889 s | 194.589 s |
+| Current prompt mean (3 runs) | 9/9 each | 175.775 s | 55.709 s | 175.255 s |
+
+The three current operational scores were 91.509, 83.406, and 90.034 (mean 88.316). Solve rate stayed at 100% and mean tail fell by about 9.9%, but p50 was slower than the historical run and one run reached 249.539 s. This is a **tail-improvement signal, not causal proof**. Raw reports are in `benchmarks/local-e2e-20261214-210906/`, `211130/`, and `211548/`.
