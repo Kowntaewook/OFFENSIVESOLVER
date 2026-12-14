@@ -12,6 +12,30 @@ import yaml
 from backend.tools.core import IMAGE_EXTS_FOR_VISION as IMAGE_EXTS
 
 
+def continuation_prompt(insights: str | None = None) -> str:
+    """Return a bounded continuation message shared by every solver backend.
+
+    The message deliberately asks for a small, observable work ledger rather
+    than a hidden chain-of-thought.  This keeps a bump useful across providers
+    while making it harder for a long-running solver to restart the same
+    reconnaissance loop.
+    """
+    prefix = "Continue from the existing challenge state."
+    if insights:
+        prefix += f"\n\nInsights from other agents:\n\n{insights}"
+    return (
+        f"{prefix}\n"
+        "First read /challenge/workspace/evidence.md if it exists. Resume at the "
+        "first unverified `next check` in that ledger. Use the phases "
+        "recon -> hypothesis -> candidate -> validation -> submit; do not restart "
+        "recon after a discriminating artifact has been found. Do not repeat the "
+        "same tool/target pair unless the input or hypothesis changed. After two "
+        "equivalent probes, switch tool families or run a falsification/candidate "
+        "test. Record only concise observations, the current hypothesis, the "
+        "falsifier, and the next check (never a hidden chain-of-thought)."
+    )
+
+
 @dataclass
 class ChallengeMeta:
     name: str = "Unknown"
@@ -148,6 +172,8 @@ def build_prompt(
             "Work bottom-up from high-value clues: strings, imports, entry points, function boundaries, and cross-references. Connect caller/callee behavior and value flow before summarizing the whole binary.",
             "Treat decompiler output as a hypothesis. Compare suspicious paths with disassembly or runtime behavior, and write down one check that could disprove each leading explanation. Drop a hypothesis when a result contradicts it.",
             "Turn recovered logic into a solver or keygen and validate candidates against the executable; a correct explanation alone is not a solve.",
+            "Use a bounded phase flow: recon (file/readelf/strings/imports/entry points) -> hypothesis -> candidate/keygen -> executable validation -> submit. After two equivalent recon commands, switch perspective or run the next discriminating check instead of repeating the same target.",
+            "When a candidate exists, stop broad reconnaissance and run one bounded positive and one negative/local validation. Treat a candidate as unverified until the executable or scoped oracle accepts it.",
         ]
     elif "web" in cat_lower:
         lines += [
@@ -210,6 +236,8 @@ def build_prompt(
     evidence_guidance = [
         "## Evidence and validation",
         "Maintain `/challenge/workspace/evidence.md` as a short ledger with three headings: confirmed observations, unverified hypotheses, and the next discriminating check. Update it when a tool result changes your view.",
+        "Keep each update compact: `phase` (recon/hypothesis/candidate/validation/submit), one evidence ID or artifact, the current hypothesis, its falsifier, and exactly one next check. This is an external work ledger, not a request to expose hidden chain-of-thought.",
+        "Do not repeat an equivalent tool/target pair just because the previous turn ended. After two equivalent probes, change the input, tool family, or phase; if no discriminating check is available, report the blocker instead of manufacturing progress.",
         "Treat disassembly and decompiler output as evidence to verify, not ground truth. For each leading hypothesis, name a check that could disprove it; run candidate inputs against the attached executable or a small oracle script before claiming a reverse/crypto solve.",
         "For web work, keep track of method, path, session state, parameter names, and response signals already exercised; use the persistent scoped web session and avoid repeating an unchanged request without a new hypothesis.",
         "For pwn, record each verified stage (bug, reproducible local PoC, required runtime leak, usable primitive, final flag path), preserve known-good steps across retries, and use interactive TCP tools when the service requires multiple exchanges.",
@@ -223,7 +251,7 @@ def build_prompt(
         "**Use tools immediately. Do not describe — execute.**",
         "",
         "1. " + ("Inspect the challenge details, then use a scoped service tool if the problem requires it." if conn_info else "Inspect distfiles now."),
-        "2. Keep using tools until you have the flag.",
+        "2. Keep using tools until you have the flag, but every call must advance the current phase or test a stated next check; do not spend turns repeating unchanged reconnaissance.",
         "3. **Be creative and thorough** — try the obvious path, then explore further:",
         "   - Hidden files, env vars, backup files, HTTP headers, error messages, timing, encoding tricks.",
         f"   - {image_hint}",

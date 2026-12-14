@@ -27,7 +27,7 @@ from backend.models import (
     supports_vision,
 )
 from backend.output_types import FlagFound
-from backend.prompts import ChallengeMeta, build_prompt, list_distfiles
+from backend.prompts import ChallengeMeta, build_prompt, continuation_prompt, list_distfiles
 from backend.sandbox import DockerSandbox
 from backend.solver_base import CANCELLED, CORRECT_MARKERS, ERROR, FLAG_FOUND, GAVE_UP, SolverResult
 from backend.tools.core import ScopedTCPClient, ScopedWebClient
@@ -350,11 +350,8 @@ class Solver:
             parts=[
                 UserPromptPart(
                     content=(
-                        "Your previous attempt did not find the flag. Here are insights "
-                        "from other agents working on the same challenge:\n\n"
-                        f"{insights}\n\n"
-                        "Use these insights to try a different approach. "
-                        "Do NOT repeat what has already been tried."
+                        "Your previous attempt did not find the flag. "
+                        + continuation_prompt(insights)
                     )
                 )
             ]

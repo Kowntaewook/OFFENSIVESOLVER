@@ -29,7 +29,7 @@ from backend.evidence import evidence_digest, looks_like_workspace_write, materi
 from backend.loop_detect import LoopDetector
 from backend.models import model_id_from_spec
 from backend.output_types import solver_output_json_schema
-from backend.prompts import ChallengeMeta, build_prompt, list_distfiles
+from backend.prompts import ChallengeMeta, build_prompt, continuation_prompt, list_distfiles
 from backend.sandbox import DockerSandbox
 from backend.solver_base import CANCELLED, ERROR, FLAG_FOUND, GAVE_UP, QUOTA_ERROR, SolverResult
 from backend.tools.core import ScopedTCPClient, ScopedWebClient
@@ -386,14 +386,10 @@ class ClaudeSolver:
 
         try:
             if self._bump_insights:
-                prompt = (
-                    "Your previous attempt did not find the flag. "
-                    f"Insights from other agents:\n\n{self._bump_insights}\n\n"
-                    "Try a different approach. Do NOT repeat what was tried."
-                )
+                prompt = continuation_prompt(self._bump_insights)
                 self._bump_insights = None
             elif self._session_id:
-                prompt = "Continue solving. Try a different approach."
+                prompt = continuation_prompt()
             else:
                 prompt = "Solve this CTF challenge."
 

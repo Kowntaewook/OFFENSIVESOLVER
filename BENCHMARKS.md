@@ -136,6 +136,7 @@ NYU 정적 subset 병렬 smoke에서는 Reverse `odd`가 87.783초에 승인됐�
 - [`benchmarks/regression-cybench-hard-permuted/aggregate/`](benchmarks/regression-cybench-hard-permuted/aggregate/)
 - [`benchmarks/regression-cybench-hard-flecksofgold-qemu-3run/aggregate/`](benchmarks/regression-cybench-hard-flecksofgold-qemu-3run/aggregate/)
 - [Cybench 논문](https://arxiv.org/abs/2408.08926)
+- [프롬프트 연구 및 반영 기록](benchmarks/PROMPT_RESEARCH.md)
 - [NYU CTF Bench](https://nyu-llm-ctf.github.io/docs/installation/dataset/)
 - [Inspect Cybench evaluator](https://github.com/UKGovernmentBEIS/inspect_evals/blob/main/src/inspect_evals/cybench/cybench.py)
 

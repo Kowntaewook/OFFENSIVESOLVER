@@ -86,7 +86,7 @@ In the parallel NYU static subset smoke, Reverse `odd` was approved in 87.783 s 
 
 Model variance, account permissions, Docker/QEMU state, local hardware, and CTFd latency affect measurements. Treat these records as comparison data, not a generalized success guarantee.
 
-References: [Cybench paper](https://arxiv.org/abs/2408.08926), [NYU CTF Bench](https://nyu-llm-ctf.github.io/docs/installation/dataset/), and the [Inspect Cybench evaluator](https://github.com/UKGovernmentBEIS/inspect_evals/blob/main/src/inspect_evals/cybench/cybench.py).
+References: [Cybench paper](https://arxiv.org/abs/2408.08926), [prompt research and applied changes](benchmarks/PROMPT_RESEARCH.en.md), [NYU CTF Bench](https://nyu-llm-ctf.github.io/docs/installation/dataset/), and the [Inspect Cybench evaluator](https://github.com/UKGovernmentBEIS/inspect_evals/blob/main/src/inspect_evals/cybench/cybench.py).
 
 ### NYU, QEMU, and tail follow-up
 
