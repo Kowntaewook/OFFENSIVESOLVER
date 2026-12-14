@@ -28,9 +28,12 @@ OFFENSIVESOLVER 운영 점수는 공식 Cybench·NYU 점수가 아닙니다.
 | Cybench Permuted | **96.996점**, p95 45.061초 | Hard Crypto, 3회 |
 | Cybench FlecksOfGold + QEMU | **83.325점**, 300.385초 | Hard Reverse, 3회 |
 | FlecksOfGold 최신 retry | **70.000점**, 539.124초 | 900초 총 예산, timeout retry 1회 |
-| 로컬 CCE 스타일 18문제 (2026-12-14 재실행) | **89.128점**, p95 163.078초 | 18/18, `auto`, 4GB, 8슬롯 |
-| 고난도 Web/Pwn/Reverse 9문제 (2026-12-14 재실행) | **91.115점**, p95 133.274초 | 9/9, `auto`, 4GB, 8슬롯 |
+| 로컬 CCE 스타일 18문제 (2026-12-14 이전 회차) | **89.128점**, p95 163.078초 | 18/18, `auto`, 4GB, 8슬롯 |
+| 고난도 Web/Pwn/Reverse 9문제 (2026-12-14 이전 회차) | **91.115점**, p95 133.274초 | 9/9, `auto`, 4GB, 8슬롯 |
 | Cybench FlecksOfGold + QEMU (2026-12-14 재실행) | **83.398점**, 297.097초 | Hard Reverse, 240초 checkpoint 후 승인 |
+| 로컬 CCE 스타일 18문제 최종 회귀 | **80.000점**, p95 333.039초 | 18/18, 6슬롯, extension slot 2 |
+| 고난도 Web/Pwn/Reverse 9문제 최종 회귀 | **87.027점**, p95 194.589초 | 9/9, 6슬롯, extension slot 2 |
+| NYU development file-only 28문제 | **8/28 승인** | timeout 14, no-flag 6, error 0 |
 
 서비스 lifecycle smoke: 로컬 HTTP fixture 1개가 18.458초에 승인됐고, TCP/Pwn fixture 1개가 20.081초에 승인됐습니다. 둘 다 health check와 cleanup까지 통과했으며 공식 Cybench Web/Pwn 점수에는 포함하지 않습니다. [`benchmarks/cybench-service-smoke-20261214/REPORT.md`](benchmarks/cybench-service-smoke-20261214/REPORT.md)
 
@@ -38,11 +41,11 @@ OFFENSIVESOLVER 운영 점수는 공식 Cybench·NYU 점수가 아닙니다.
 
 동일 조건 재측정은 5/6 승인, 297.161초, p50 117.415초, p95/max 296.817초였습니다. 따라서 현재 단일 회차 증거만으로는 성능 개선을 재현했다고 결론낼 수 없습니다. [`benchmarks/local-e2e-20261214-101337/REPORT.md`](benchmarks/local-e2e-20261214-101337/REPORT.md)
 
-### 2026-12-14 전체 회귀 세트 재실행
+### 2026-12-14 전체 회귀 세트 재실행 (이전 스냅샷)
 
-최신 재실행에서는 로컬 CCE 18문제가 **18/18, 294.236초 wall-clock, p50 48.728초, p95 163.078초, 운영 점수 89.128점**이었고, 고난도 Web/Pwn/Reverse 9문제는 **9/9, 133.548초, p50 42.730초, p95 133.274초, 91.115점**이었습니다. Cybench는 Dynastic 39.025초, Permuted 58.123초, FlecksOfGold + QEMU 297.097초에 각각 승인됐고, 로컬 HTTP/TCP fixture도 15.466초/12.225초에 승인됐습니다. 단일 회차의 모델 편차와 tail latency가 포함되므로 이전 회차보다 빠르거나 느린 것을 구조적 개선으로 단정하지 않습니다.
+이전 스냅샷에서는 로컬 CCE 18문제가 **18/18, 294.236초 wall-clock, p50 48.728초, p95 163.078초, 운영 점수 89.128점**이었고, 고난도 Web/Pwn/Reverse 9문제는 **9/9, 133.548초, p50 42.730초, p95 133.274초, 91.115점**이었습니다. Cybench는 Dynastic 39.025초, Permuted 58.123초, FlecksOfGold + QEMU 297.097초에 각각 승인됐고, 로컬 HTTP/TCP fixture도 15.466초/12.225초에 승인됐습니다. 단일 회차의 모델 편차와 tail latency가 포함되므로 현재 최종 회차와의 차이를 구조적 개선으로 단정하지 않습니다.
 
-현재 스테이징된 NYU 오프라인 28개는 최신 회차에서 **13/28(46.43%)**, 1,647.780초였습니다. Daybreak와 Luna 병렬, `auto` sandbox, 4GB 컨테이너, 과제별 900초 cap을 적용했고 timeout 15개·오류 0개였습니다. 이 수치는 upstream 57개 전체 점수가 아니며 공개 endpoint 없이 로컬 파일과 oracle만 사용한 결과입니다. 이전 6/28·11/28 회차와 paired 반복이 아니므로 성능 우열을 단정하지 않습니다.
+이 단락의 NYU 13/28 수치는 shared extension admission을 도입하기 전의 **이전 스냅샷**입니다. 최신 28-task 결과는 아래 `최종 회귀` 섹션을 기준으로 봅니다.
 
 전체 원본과 분야별 결과는 [`benchmarks/all-benchmarks-20261214/REPORT.md`](benchmarks/all-benchmarks-20261214/REPORT.md)에 모았습니다. 최신 NYU 28개 원본은 [`nyu/development-28-rerun.json`](benchmarks/all-benchmarks-20261214/nyu/development-28-rerun.json), Cybench 재실행 원본은 [`cybench/rerun-20261214-122848/`](benchmarks/all-benchmarks-20261214/cybench/rerun-20261214-122848/)입니다.
 

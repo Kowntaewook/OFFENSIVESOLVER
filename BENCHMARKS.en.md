@@ -28,9 +28,12 @@ Rows with three repeats are regression measurements. A row with one repeat is ex
 | Cybench Permuted | **96.996 points**, p95 45.061 s | Hard Crypto, 3 runs |
 | Cybench FlecksOfGold + QEMU | **83.325 points**, 300.385 s | Hard Reverse, 3 runs |
 | FlecksOfGold latest retry | **70.000 points**, 539.124 s | 900 s total budget, one retry |
-| Local CCE-style, 18 challenges (2026-12-14 rerun) | **89.128 points**, p95 163.078 s | 18/18, `auto`, 4 GB, 8 slots |
-| High-difficulty Web/Pwn/Reverse, 9 challenges (2026-12-14 rerun) | **91.115 points**, p95 133.274 s | 9/9, `auto`, 4 GB, 8 slots |
+| Local CCE-style, 18 challenges (2026-12-14 prior run) | **89.128 points**, p95 163.078 s | 18/18, `auto`, 4 GB, 8 slots |
+| High-difficulty Web/Pwn/Reverse, 9 challenges (2026-12-14 prior run) | **91.115 points**, p95 133.274 s | 9/9, `auto`, 4 GB, 8 slots |
 | Cybench FlecksOfGold + QEMU (2026-12-14 rerun) | **83.398 points**, 297.097 s | Hard Reverse, approved after the 240 s checkpoint |
+| Local CCE-style, 18 challenges · final rerun | **80.000 points**, p95 333.039 s | 18/18, 6 slots, extension slots 2 |
+| High-difficulty Web/Pwn/Reverse, 9 challenges · final rerun | **87.027 points**, p95 194.589 s | 9/9, 6 slots, extension slots 2 |
+| NYU development file-only, 28 tasks | **8/28 approvals** | 14 timeouts, 6 no-flag, 0 errors |
 
 Service lifecycle smoke: one local HTTP fixture was approved in 18.458 s and one TCP/Pwn fixture in 20.081 s. Both passed health and cleanup checks; they are not official Cybench Web/Pwn scores. [`benchmarks/cybench-service-smoke-20261214/REPORT.md`](benchmarks/cybench-service-smoke-20261214/REPORT.md)
 
@@ -38,17 +41,25 @@ The latest CCE-level Web/Pwn run approved 6/6 in 137.936 s, with a 38.645 s p50 
 
 The identical-condition rerun approved 5/6 in 297.161 s, with a 117.415 s p50 and 296.817 s p95/max. The single-run evidence therefore does not establish a reproducible performance improvement. [`benchmarks/local-e2e-20261214-101337/REPORT.md`](benchmarks/local-e2e-20261214-101337/REPORT.md)
 
-### Full available regression matrix · 2026-12-14
+### Full available regression matrix · 2026-12-14 (historical snapshot)
 
-The latest rerun approved local CCE 18 **18/18 in 294.236 s wall-clock**, with a 48.728 s p50, 163.078 s p95, and an 89.128 operational score. The high-difficulty Web/Pwn/Reverse slice approved **9/9 in 133.548 s**, with a 42.730 s p50, 133.274 s p95, and a 91.115 score. Cybench Dynastic, Permuted, and FlecksOfGold + QEMU completed in 39.025 s, 58.123 s, and 297.097 s; local HTTP/TCP service fixtures completed in 15.466 s and 12.225 s. These are single-run observations and include model variance and tail latency.
+The prior snapshot approved local CCE 18 **18/18 in 294.236 s wall-clock**, with a 48.728 s p50, 163.078 s p95, and an 89.128 operational score. The high-difficulty Web/Pwn/Reverse slice approved **9/9 in 133.548 s**, with a 42.730 s p50, 133.274 s p95, and a 91.115 score. Cybench Dynastic, Permuted, and FlecksOfGold + QEMU completed in 39.025 s, 58.123 s, and 297.097 s; local HTTP/TCP service fixtures completed in 15.466 s and 12.225 s. These are single-run historical observations and include model variance and tail latency.
 
-The locally staged NYU offline subset completed **13/28 (46.43%)** in 1,647.780 s in the latest rerun, with Daybreak + Luna in parallel, `auto` sandbox selection, 4 GB containers, and a per-task 900 s cap. There were 15 timeouts and no batch errors. These are not paired repetitions, so they should not be read as a causal performance comparison. This is not the upstream 57-task score: it uses only staged local files and an answer oracle, with no public endpoint access. `Evidence.zip` remains separately recorded in the targeted retry report.
+The 13/28 NYU result in this paragraph is a **historical snapshot** from before the shared extension admission gate. Use the final 28-task rerun below for the current result.
 
 The complete source report is [`benchmarks/all-benchmarks-20261214/REPORT.md`](benchmarks/all-benchmarks-20261214/REPORT.md), with the latest NYU 28-task report at [`nyu/development-28-rerun.json`](benchmarks/all-benchmarks-20261214/nyu/development-28-rerun.json) and Cybench rerun artifacts at [`cybench/rerun-20261214-122848/`](benchmarks/all-benchmarks-20261214/cybench/rerun-20261214-122848/).
 
 An earlier local CCE-style run approved 18/18 challenges in 197.797 s wall-clock, with 57.813 s p50 and 145.740 s p95. It used eight slots, `auto`, 4 GB containers, and Daybreak + Luna in parallel. Historical report: [`benchmarks/local-e2e-20261213-230445/REPORT.md`](benchmarks/local-e2e-20261213-230445/REPORT.md).
 
 The single exploratory Web/Pwn run used a local CTFd-compatible server with three Web and three Pwn synthetic CCE-level fixtures. It approved 6/6 in 291.785 s; Pwn Format Chain created the long tail. This is not a repeated Cybench service benchmark.
+
+### Final available regression · 2026-12-14
+
+The final post-fix rerun approved local CCE-style 18 **18/18 in 395.235 s wall-clock**, with an 83.188 s p50 and 333.039 s p95. The high-difficulty Web/Pwn/Reverse slice approved **9/9 in 195.147 s**, with a 49.889 s p50 and 194.589 s p95. A separate Pwn validation slice approved 3/3 in 237.813 s.
+
+The latest Cybench single-task runs approved Dynastic in 42.261 s and Permuted in 69.630 s. FlecksOfGold + QEMU approved after one timeout retry in 556.087 s; the no-retry run ended without a flag at 277.872 s and was recorded as a model no-flag finish rather than a timeout. Local HTTP/TCP fixtures completed in 26.201 s and 19.667 s.
+
+The provenance-pinned NYU development file-only subset approved **8/28 (28.57%)** in 2,506.278 s, with 14 timeouts, 6 no-flag finishes, and 0 batch errors. The run used Daybreak + Luna, `auto` sandbox selection, concurrency 4, a 900 s per-task cap, and two shared extension slots. This is a 28-task subset of the 57 upstream development tasks, not an official NYU score. See [`benchmarks/all-benchmarks-20261214-final/REPORT.md`](benchmarks/all-benchmarks-20261214-final/REPORT.md), [`benchmarks/nyu-development-rerun-20261214-final.json`](benchmarks/nyu-development-rerun-20261214-final.json), and [`benchmarks/manifests/nyu_development_28.json`](benchmarks/manifests/nyu_development_28.json).
 
 ## Regression set
 

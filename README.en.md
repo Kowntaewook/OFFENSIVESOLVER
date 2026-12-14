@@ -76,14 +76,14 @@ The UI controls the provider and the evidence sent to it. Credentials and provid
 
 The repository also includes a guarded [`ctf-archives` staging adapter](benchmarks/ctf_archives_adapter.py). It keeps upstream secret/placeholder flag files out of solver workspaces and excludes redacted oracles from scored results; use it for source and staging preflight rather than claiming an upstream solve rate.
 
-The latest local CCE-style 18-challenge run achieved 18/18 approvals in 294.236 seconds wall-clock, with a 163.078-second p95. Conditions and exploratory single-run Web/Pwn results are separated in the benchmark document.
+The latest local CCE-style 18-challenge run achieved 18/18 approvals in 395.235 seconds wall-clock, with a 333.039-second p95. The high-difficulty Web/Pwn/Reverse slice achieved 9/9 in 195.147 seconds, with a 194.589-second p95. The NYU development file-only 28-task subset achieved 8/28; conditions and failure types are recorded in the benchmark document.
 
 ## Development validation
 
 ```sh
 uv sync
-PYTHONPATH=. python -m pytest -q
-PYTHONPATH=. python -m py_compile backend/*.py backend/agents/*.py backend/tools/*.py benchmarks/*.py
+PYTHONPATH=. uv run pytest -q
+PYTHONPATH=. uv run python -m compileall -q backend benchmarks .local_e2e_benchmark.py
 git diff --check
 (cd web && npm run build)
 ```

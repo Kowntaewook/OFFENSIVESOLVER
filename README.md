@@ -76,14 +76,14 @@ docker build -f sandbox/Dockerfile.sandbox-ghidra-qemu -t fuckingoffensive-sandb
 
 공개 [`ctf-archives`](https://github.com/sajjadium/ctf-archives/tree/main/ctfs) 소스를 오프라인 fixture로 변환하는 [`ctf_archives_adapter.py`](benchmarks/ctf_archives_adapter.py)도 제공합니다. placeholder/비밀 flag 파일은 solver에 노출하지 않으며, redacted oracle은 점수에서 자동 제외합니다.
 
-최신 로컬 CCE 스타일 18문제 회차는 18/18 승인, 294.236초 wall-clock, 공개→승인 p95 163.078초였습니다. 기록의 조건과 단일 회차 Web/Pwn 탐색 결과는 벤치마크 문서에서 구분해 확인할 수 있습니다.
+최신 로컬 CCE 스타일 18문제 회차는 18/18 승인, 395.235초 wall-clock, 공개→승인 p95 333.039초였습니다. 고난도 Web/Pwn/Reverse 9문제는 9/9 승인, 195.147초 wall-clock, p95 194.589초였습니다. NYU development file-only 28개는 8/28 승인됐으며, 전체 조건과 실패 유형은 벤치마크 문서에서 확인할 수 있습니다.
 
 ## 개발 검증
 
 ```sh
 uv sync
-PYTHONPATH=. python -m pytest -q
-PYTHONPATH=. python -m py_compile backend/*.py backend/agents/*.py backend/tools/*.py benchmarks/*.py
+PYTHONPATH=. uv run pytest -q
+PYTHONPATH=. uv run python -m compileall -q backend benchmarks .local_e2e_benchmark.py
 git diff --check
 (cd web && npm run build)
 ```
