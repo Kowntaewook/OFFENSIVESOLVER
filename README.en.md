@@ -74,7 +74,7 @@ The UI controls the provider and the evidence sent to it. Credentials and provid
 - [Benchmarks and regression evaluation](BENCHMARKS.en.md): CCE-style, high-difficulty Web/Pwn/Reverse, and Cybench measurements with limitations
 - [Architecture and operating design](DESIGN.en.md): queueing, timeout, sandbox selection, service fixtures, traces, and writeup boundaries
 
-The latest local CCE-style 18-challenge run achieved 18/18 approvals in 197.797 seconds wall-clock, with a 145.740-second p95. Conditions and exploratory single-run Web/Pwn results are separated in the benchmark document.
+The latest local CCE-style 18-challenge run achieved 18/18 approvals in 294.236 seconds wall-clock, with a 163.078-second p95. Conditions and exploratory single-run Web/Pwn results are separated in the benchmark document.
 
 ## Development validation
 

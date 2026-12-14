@@ -110,7 +110,11 @@ class CTFdPoller:
         challenge_task = asyncio.create_task(self.ctfd.fetch_challenge_stubs())
         solved_task = asyncio.create_task(self.ctfd.fetch_solved_names())
         try:
-            stubs = await challenge_task
+            # Treat the challenge list and solved-state snapshot as one
+            # consistency boundary.  Emitting new-challenge events before the
+            # solves request succeeds can enqueue an already-solved challenge
+            # when CTFd's two endpoints are briefly out of sync.
+            stubs, current_solved = await asyncio.gather(challenge_task, solved_task)
             current_names = {ch["name"] for ch in stubs}
             stubs_by_name = {ch["name"]: ch for ch in stubs if ch.get("name")}
 
@@ -124,9 +128,14 @@ class CTFdPoller:
                     "Poll returned suspicious challenge data (%d vs %d known) — skipping challenge update",
                     len(current_names), len(self._known_challenges),
                 )
-            else:
-                # Emit new challenges as soon as the list endpoint responds; don't
-                # make discovery wait for the separate solve-status endpoint.
+            # Don't let solved count regress (API might return empty on errors).
+            # This check must happen before committing either snapshot or
+            # emitting events so a transient /solves response cannot leak work.
+            if self._known_solved and not current_solved:
+                logger.warning("Poll returned 0 solved (had %d) — skipping solved-state update", len(self._known_solved))
+                return
+
+            if not suspicious_challenges:
                 new_challenges = current_names - self._known_challenges
                 for name in sorted(new_challenges):
                     logger.info("New challenge detected: %s", name)
@@ -134,12 +143,6 @@ class CTFdPoller:
                         PollEvent("new_challenge", name, {"challenge": stubs_by_name.get(name, {})})
                     )
                 self._known_challenges = current_names
-
-            current_solved = await solved_task
-            # Don't let solved count regress (API might return empty on errors)
-            if self._known_solved and not current_solved:
-                logger.warning("Poll returned 0 solved (had %d) — skipping solved-state update", len(self._known_solved))
-                return
 
             new_solves = current_solved - self._known_solved
             for name in sorted(new_solves):
@@ -156,9 +159,10 @@ class CTFdPoller:
             raise
 
         except Exception as e:
-            if not solved_task.done():
-                solved_task.cancel()
-            await asyncio.gather(solved_task, return_exceptions=True)
+            for task in (challenge_task, solved_task):
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(challenge_task, solved_task, return_exceptions=True)
             logger.warning(f"Poll error: {e}")
 
     async def _loop(self) -> None:

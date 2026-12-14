@@ -52,6 +52,24 @@ def test_source_difficulty_field_is_honored(tmp_path) -> None:
     assert policy.max_timeout_s == 900
 
 
+def test_extreme_cap_can_be_raised_for_authorized_long_tasks(tmp_path) -> None:
+    class Settings:
+        challenge_timeout_initial_s = 300
+        challenge_timeout_hard_s = 900
+        challenge_timeout_extreme_s = 10_800
+        challenge_timeout_extension_s = 300
+        challenge_timeout_stall_s = 180
+
+    policy = build_timeout_policy(
+        Meta(name="nightmare", difficulty=5),
+        tmp_path,
+        Settings(),
+    )
+    assert policy.profile == "extreme"
+    assert policy.max_timeout_s == 10_800
+    assert policy.max_extensions == 35
+
+
 def test_challenge_meta_round_trips_source_difficulty(tmp_path: Path) -> None:
     from backend.prompts import ChallengeMeta
 

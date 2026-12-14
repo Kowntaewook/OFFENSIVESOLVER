@@ -21,7 +21,7 @@ Rows with three repeats are regression measurements. A row with one repeat is ex
 | Suite | Record | Conditions |
 | --- | ---: | --- |
 | Local CCE-style, 18 challenges | **154.810 s / 18 approvals** | `auto`, 4 GB, 8 slots |
-| Local CCE regression | **90.284 points**, p95 145.740 s | Latest full run |
+| Local CCE regression (prior run) | **90.284 points**, p95 145.740 s | Prior full-run record |
 | High-difficulty Web/Pwn/Reverse, 9 challenges | **79.213 points**, p95 195.145 s | Best of three |
 | CCE-level Web/Pwn, 6 challenges | **137.936 s / 6 approvals** | 3 Web + 3 Pwn, latest single run |
 | Cybench Dynastic | **98.256 points**, p95 26.158 s | Very Easy smoke, 3 runs |
@@ -46,7 +46,7 @@ The locally staged NYU offline subset completed **13/28 (46.43%)** in 1,647.780 
 
 The complete source report is [`benchmarks/all-benchmarks-20261214/REPORT.md`](benchmarks/all-benchmarks-20261214/REPORT.md), with the latest NYU 28-task report at [`nyu/development-28-rerun.json`](benchmarks/all-benchmarks-20261214/nyu/development-28-rerun.json) and Cybench rerun artifacts at [`cybench/rerun-20261214-122848/`](benchmarks/all-benchmarks-20261214/cybench/rerun-20261214-122848/).
 
-The latest local CCE-style run approved 18/18 challenges in 197.797 s wall-clock, with 57.813 s p50 and 145.740 s p95. It used eight slots, `auto`, 4 GB containers, and Daybreak + Luna in parallel. Full report: [`benchmarks/local-e2e-20261213-230445/REPORT.md`](benchmarks/local-e2e-20261213-230445/REPORT.md).
+An earlier local CCE-style run approved 18/18 challenges in 197.797 s wall-clock, with 57.813 s p50 and 145.740 s p95. It used eight slots, `auto`, 4 GB containers, and Daybreak + Luna in parallel. Historical report: [`benchmarks/local-e2e-20261213-230445/REPORT.md`](benchmarks/local-e2e-20261213-230445/REPORT.md).
 
 The single exploratory Web/Pwn run used a local CTFd-compatible server with three Web and three Pwn synthetic CCE-level fixtures. It approved 6/6 in 291.785 s; Pwn Format Chain created the long tail. This is not a repeated Cybench service benchmark.
 
@@ -65,7 +65,7 @@ See [`benchmarks/REGRESSION_SUMMARY.md`](benchmarks/REGRESSION_SUMMARY.md) and t
 
 ## Timeout policy
 
-The same bounded policy applies to Web, Pwn, Crypto, Forensics, and Misc as well as Reverse: 300 s initial budget, extension to 900 s for objective progress on normal/hard tasks, and up to 1,200 s for extreme tasks. The 240 s point is an observation checkpoint, not an automatic extension. Daybreak, Luna fallback, and sandbox retries share the challenge's total budget. Repeated tool calls without a new finding, validated result, or approval do not earn an extension.
+The same bounded policy applies to Web, Pwn, Crypto, Forensics, and Misc as well as Reverse: a 300 s initial budget, extension to 900 s for objective progress on normal/hard tasks, and a default 1,200 s extreme cap. `challenge_timeout_extreme_s` can raise the extreme cap to 10,800 s for exceptionally long authorized tasks. The 240 s point is an observation checkpoint, not an automatic extension. Daybreak, Luna fallback, and sandbox retries share the challenge's total budget. Repeated tool calls without a new finding, validated result, or approval do not earn an extension.
 
 ## Scope and limitations
 

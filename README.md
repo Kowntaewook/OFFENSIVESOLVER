@@ -74,7 +74,7 @@ docker build -f sandbox/Dockerfile.sandbox-ghidra-qemu -t fuckingoffensive-sandb
 - [벤치마크·회귀 평가](BENCHMARKS.md): CCE 스타일 18문제, 고난도 Web/Pwn/Reverse, Cybench 측정과 한계
 - [아키텍처·운영 설계](DESIGN.md): queue, timeout, sandbox 선택, 서비스 fixture, trace와 롸업 경계
 
-최신 로컬 CCE 스타일 18문제 회차는 18/18 승인, 197.797초(공개→승인), p95 145.740초였습니다. 기록의 조건과 단일 회차 Web/Pwn 탐색 결과는 벤치마크 문서에서 구분해 확인할 수 있습니다.
+최신 로컬 CCE 스타일 18문제 회차는 18/18 승인, 294.236초 wall-clock, 공개→승인 p95 163.078초였습니다. 기록의 조건과 단일 회차 Web/Pwn 탐색 결과는 벤치마크 문서에서 구분해 확인할 수 있습니다.
 
 ## 개발 검증
 

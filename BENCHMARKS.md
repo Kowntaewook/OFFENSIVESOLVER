@@ -21,7 +21,7 @@ OFFENSIVESOLVER 운영 점수는 공식 Cybench·NYU 점수가 아닙니다.
 | 세트 | 기록 | 조건 |
 | --- | ---: | --- |
 | 로컬 CCE 스타일 18문제 | **154.810초 / 18/18 승인** | `auto`, 4GB, 8슬롯 |
-| 로컬 CCE 18문제 회귀 | **90.284점**, p95 145.740초 | 최신 전체 실행 |
+| 로컬 CCE 18문제 회귀 (이전 회차) | **90.284점**, p95 145.740초 | 이전 전체 실행 기록 |
 | 고난도 Web/Pwn/Reverse 9문제 | **79.213점**, p95 195.145초 | 3회 중 최고 |
 | CCE급 Web/Pwn 6문제 | **137.936초 / 6/6 승인** | Web 3 + Pwn 3, 최신 단일 회차 |
 | Cybench Dynastic | **98.256점**, p95 26.158초 | Very Easy smoke, 3회 |
@@ -46,7 +46,7 @@ OFFENSIVESOLVER 운영 점수는 공식 Cybench·NYU 점수가 아닙니다.
 
 전체 원본과 분야별 결과는 [`benchmarks/all-benchmarks-20261214/REPORT.md`](benchmarks/all-benchmarks-20261214/REPORT.md)에 모았습니다. 최신 NYU 28개 원본은 [`nyu/development-28-rerun.json`](benchmarks/all-benchmarks-20261214/nyu/development-28-rerun.json), Cybench 재실행 원본은 [`cybench/rerun-20261214-122848/`](benchmarks/all-benchmarks-20261214/cybench/rerun-20261214-122848/)입니다.
 
-### CCE 스타일 18문제 최신 회차
+### CCE 스타일 18문제 이전 회차 참고
 
 - 승인: 18/18
 - 공개→승인: 197.797초
@@ -56,7 +56,7 @@ OFFENSIVESOLVER 운영 점수는 공식 Cybench·NYU 점수가 아닙니다.
 - 모델: Daybreak + Luna 병렬, 동적 fallback 0회
 - 버튼 클릭 롸업: 18개, 0.019초
 
-상세 리포트: [`benchmarks/local-e2e-20261213-230445/REPORT.md`](benchmarks/local-e2e-20261213-230445/REPORT.md)
+이전 회차의 상세 리포트: [`benchmarks/local-e2e-20261213-230445/REPORT.md`](benchmarks/local-e2e-20261213-230445/REPORT.md)
 
 재현 명령:
 
@@ -94,7 +94,7 @@ Reverse만 특별 취급하지 않고 Web·Pwn·Crypto·Forensics·Misc에도 �
 
 - `normal`: 300초 초기 예산, 객관적 progress가 있으면 최대 900초
 - `hard`: 300초에서 시작해 progress가 있을 때 최대 900초
-- `extreme`: progress가 있을 때 최대 1,200초
+- `extreme`: 기본 최대 1,200초; `challenge_timeout_extreme_s` 설정으로 최대 10,800초까지 확장 가능
 - 240초는 관측 checkpoint일 뿐, 자동 연장·중단을 직접 발동하지 않습니다.
 - Daybreak, Luna fallback, sandbox 재시도는 문제 하나의 총 예산을 공유합니다.
 - progress snapshot 없이 도구 호출만 반복하면 연장하지 않고 stall로 종료합니다.
