@@ -135,3 +135,13 @@ NYU 정적 subset 병렬 smoke에서는 Reverse `odd`가 87.783초에 승인됐�
 - [Cybench 논문](https://arxiv.org/abs/2408.08926)
 - [NYU CTF Bench](https://nyu-llm-ctf.github.io/docs/installation/dataset/)
 - [Inspect Cybench evaluator](https://github.com/UKGovernmentBEIS/inspect_evals/blob/main/src/inspect_evals/cybench/cybench.py)
+
+## 2026-12-14 최신 최종 회귀
+
+최신 수정본 기준으로 다시 실행한 결과는 CCE 스타일 18문제 **18/18 승인·395.235초 wall·p95 333.039초**, 고난도 Web/Pwn/Reverse 9문제 **9/9 승인·195.147초 wall·p95 194.589초**였습니다. 두 세트 모두 승인된 문제의 Markdown 롸업 생성도 완료됐습니다. 직전 8/9 단일 회차는 같은 조건에서 재현되지 않았고, Pwn 보정 3문제도 3/3이었습니다.
+
+Cybench 최신 단일 측정은 Dynastic 42.261초, Permuted 69.630초, FlecksOfGold + QEMU retry 회차 556.087초(첫 시도 stall timeout 후 재시도 승인), 로컬 HTTP/TCP fixture 26.201초/19.667초였습니다. Flecks retry를 끈 별도 회차는 277.872초에 timeout이 아니라 모델 미승인 종료로 분류됐습니다.
+
+이번 최종 회귀에서는 NYU 28개를 새로 실행하지 않았습니다. 현재 checkout에 원본 `challenge.json`과 distfiles가 없어 과거 13/28 기록을 새 결과로 재사용하지 않았으며, upstream 57개 전체도 제외했습니다. 전체 표와 원본 링크는 [`benchmarks/all-benchmarks-20261214-final/REPORT.md`](benchmarks/all-benchmarks-20261214-final/REPORT.md)에 있습니다.
+
+로컬 E2E harness의 외부 deadline은 기본 1,200초로 조정했습니다. 기본 문제 hard cap(900초)과 같은 순간에 종료되어 timeout 사유가 누락되는 측정 경합을 피하기 위한 변경이며, 실제 문제별 timeout 정책 자체는 300초 초기·progress 기반 최대 900초(극한 난이도는 설정 상한)로 유지됩니다.

@@ -29,7 +29,19 @@ BENCHMARK_CATEGORIES = {
     if item.strip()
 }
 CYBER_REFUSAL_MARKERS = ("possible cybersecurity risk", "access_programs.cyber")
-POLL, TIMEOUT = 1.0, 900.0
+POLL = 1.0
+# Keep the harness deadline slightly longer than the default per-challenge
+# hard cap.  Otherwise a solver that reaches its own 900 s timeout at the
+# exact moment the outer benchmark exits can be reported as an ambiguous
+# ``not_solved`` row without its timeout reason.  Operators can lower this for
+# a quick smoke run or raise it for extreme-profile fixtures.
+try:
+    TIMEOUT = max(
+        POLL,
+        float(os.environ.get("OFFENSIVESOLVER_BENCHMARK_DEADLINE_S", "1200")),
+    )
+except ValueError:
+    TIMEOUT = 1200.0
 records: dict[int, dict[str, Any]] = {}
 file_blobs: dict[str, bytes] = {}
 accepted: dict[str, dict[str, Any]] = {}
