@@ -71,6 +71,8 @@ class ChallengeSwarm:
     safety_fallback_model: str | None = None
     safety_fallback_status: str | None = None
     safety_fallback_refused: bool = False
+    solver_statuses: dict[str, str] = field(default_factory=dict)
+    solver_errors: dict[str, str] = field(default_factory=dict)
     _flag_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     _submit_count: dict[str, int] = field(default_factory=dict)  # per-model wrong submission count
     _submitted_flags: set[str] = field(default_factory=set)  # dedup exact flags
@@ -168,6 +170,13 @@ class ChallengeSwarm:
 
     def mark_progress(self, kind: str, model_spec: str = "") -> None:
         """Advance the meaningful-progress counter used by timeout extension."""
+        if kind in {"semantic_notify", "monitor_heartbeat"}:
+            # A coordinator message proves liveness, not a new artifact,
+            # candidate, finding, or verified submission. It must not earn a
+            # longer challenge budget by itself.
+            self._progress_kind = kind
+            self._last_monitor_heartbeat_at = time.monotonic()
+            return
         self._progress_seq += 1
         self._progress_kind = kind
         self._last_progress_at = time.monotonic()
@@ -279,6 +288,7 @@ class ChallengeSwarm:
             return result
         except Exception as e:
             logger.error(f"[{self.meta.name}/{model_spec}] Fatal: {e}", exc_info=True)
+            self.solver_errors[model_spec] = f"{type(e).__name__}: {e}"
             return None
         finally:
             await solver.stop()
@@ -300,6 +310,7 @@ class ChallengeSwarm:
 
         while not self.cancel_event.is_set():
             result = await solver.run_until_done_or_gave_up()
+            self.solver_statuses[model_spec] = result.status
 
             # Only broadcast useful findings — skip errors and broken solvers
             if (result.status not in (ERROR, QUOTA_ERROR)

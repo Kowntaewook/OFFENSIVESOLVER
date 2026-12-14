@@ -5,6 +5,7 @@ import io
 from pathlib import Path
 import zipfile
 
+import backend.sandbox_selection as sandbox_selection
 from backend.tool_policy import allowed_tool_names, is_interactive_tcp
 from backend.tools.core import do_tcp_batch_exchange
 from backend.sandbox_selection import select_sandbox_image
@@ -230,6 +231,33 @@ def test_auto_sandbox_records_malformed_zip_preflight(tmp_path: Path) -> None:
         assert selected.binary_architectures == ()
         assert selected.archive_scan_limited is True
         assert "archive preflight" in selected.reason
+
+    asyncio.run(scenario())
+
+
+def test_auto_sandbox_tolerates_unsupported_zip_version(tmp_path: Path, monkeypatch) -> None:
+    dist = tmp_path / "distfiles"
+    dist.mkdir()
+    (dist / "new.zip").write_bytes(b"PK\x03\x04unsupported")
+
+    class Images:
+        async def list(self):
+            return [{"RepoTags": ["fuckingoffensive-sandbox:latest"]}]
+
+    class Docker:
+        images = Images()
+
+    def unsupported(*_args, **_kwargs):
+        raise NotImplementedError("zip file version 15.4")
+
+    monkeypatch.setattr(sandbox_selection.zipfile, "ZipFile", unsupported)
+
+    async def scenario() -> None:
+        selected = await select_sandbox_image(
+            Docker(), "auto", str(tmp_path), category="Forensics", daemon_arch="arm64"
+        )
+        assert selected.binary_architectures == ()
+        assert selected.archive_scan_limited is True
 
     asyncio.run(scenario())
 

@@ -245,7 +245,13 @@ class Runtime:
         # path. Apply the same limit here and clear only labeled solver
         # containers left by a prior local run before opening new workers.
         configure_semaphore(max(1, settings.max_concurrent_challenges * max(1, len(model_specs))))
-        await cleanup_orphan_containers()
+        try:
+            await cleanup_orphan_containers(protect_running=True)
+        except RuntimeError as exc:
+            raise HTTPException(
+                409,
+                "A live OFFENSIVESOLVER container is already running; stop it before starting a new run.",
+            ) from exc
         ctfd, cost_tracker, deps = build_deps(
             settings,
             model_specs=model_specs,

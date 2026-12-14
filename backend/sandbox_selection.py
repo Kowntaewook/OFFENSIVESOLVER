@@ -132,14 +132,14 @@ def _scan_zip_blob(blob: bytes, depth: int, budget: _ArchiveBudget, detected: se
     try:
         with zipfile.ZipFile(io.BytesIO(blob)) as archive:
             _scan_zip_entries(archive, depth, budget, detected)
-    except (OSError, ValueError, zipfile.BadZipFile):
+    except (OSError, ValueError, NotImplementedError, zipfile.BadZipFile):
         budget.limited = True
 
 
 def _scan_zip_entries(archive: zipfile.ZipFile, depth: int, budget: _ArchiveBudget, detected: set[str]) -> None:
     try:
         infos = archive.infolist()
-    except (OSError, ValueError, zipfile.BadZipFile):
+    except (OSError, ValueError, NotImplementedError, zipfile.BadZipFile):
         budget.limited = True
         return
     for info in infos:
@@ -161,7 +161,7 @@ def _scan_zip_entries(archive: zipfile.ZipFile, depth: int, budget: _ArchiveBudg
                 payload = head + member.read(info.file_size - len(head))
                 if len(payload) == info.file_size:
                     _scan_zip_blob(payload, depth + 1, budget, detected)
-        except (OSError, EOFError, RuntimeError, ValueError, zipfile.BadZipFile):
+        except (OSError, EOFError, RuntimeError, ValueError, NotImplementedError, zipfile.BadZipFile):
             budget.limited = True
 
 
@@ -169,7 +169,7 @@ def _scan_zip_path(path: Path, budget: _ArchiveBudget, detected: set[str]) -> No
     try:
         with zipfile.ZipFile(path) as archive:
             _scan_zip_entries(archive, 0, budget, detected)
-    except (OSError, ValueError, zipfile.BadZipFile):
+    except (OSError, ValueError, NotImplementedError, zipfile.BadZipFile):
         budget.limited = True
 
 

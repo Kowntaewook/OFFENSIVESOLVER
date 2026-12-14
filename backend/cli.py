@@ -99,7 +99,7 @@ async def _run_single(
 
     max_containers = max_challenges * len(model_specs)
     configure_semaphore(max_containers)
-    await cleanup_orphan_containers()
+    await cleanup_orphan_containers(protect_running=True)
 
     challenge_path = Path(challenge_dir)
     meta_path = challenge_path / "metadata.yml"
@@ -159,7 +159,7 @@ async def _run_coordinator(
 
     max_containers = max_challenges * len(model_specs)
     configure_semaphore(max_containers)
-    await cleanup_orphan_containers()
+    await cleanup_orphan_containers(protect_running=True)
     console.print(f"[bold]Starting coordinator ({coordinator_backend}, Ctrl+C to stop)...[/bold]\n")
 
     if coordinator_backend == "codex":

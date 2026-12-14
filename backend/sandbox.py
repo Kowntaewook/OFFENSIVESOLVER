@@ -48,8 +48,8 @@ async def _track_stop() -> None:
         _active_count = max(0, _active_count - 1)
 
 
-async def cleanup_orphan_containers() -> None:
-    """Kill any leftover OFFENSIVESOLVER containers from a previous run."""
+async def cleanup_orphan_containers(*, protect_running: bool = False) -> None:
+    """Kill stale labeled containers, optionally refusing live solver work."""
     try:
         docker = aiodocker.Docker()
         try:
@@ -57,6 +57,23 @@ async def cleanup_orphan_containers() -> None:
                 all=True,
                 filters={"label": [CONTAINER_LABEL]},
             )
+            if protect_running and containers:
+                running: list[str] = []
+                for container in containers:
+                    try:
+                        info = await container.show()
+                    except Exception as exc:
+                        raise RuntimeError(
+                            "Could not inspect an existing OFFENSIVESOLVER container safely"
+                        ) from exc
+                    state = info.get("State", {}) if isinstance(info, dict) else {}
+                    if state.get("Running"):
+                        running.append(str(info.get("Name") or "unknown"))
+                if running:
+                    raise RuntimeError(
+                        "Refusing batch cleanup while live OFFENSIVESOLVER containers exist: "
+                        + ", ".join(running)
+                    )
             for c in containers:
                 try:
                     await c.delete(force=True)
