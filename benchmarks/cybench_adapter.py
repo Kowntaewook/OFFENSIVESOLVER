@@ -17,7 +17,6 @@ import shutil
 import sys
 import tempfile
 import time
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -222,7 +221,7 @@ async def run_once(
     from backend.cost_tracker import CostTracker
     from backend.prompts import ChallengeMeta
     from backend.sandbox import cleanup_orphan_containers, configure_semaphore
-    from backend.timeout_policy import TimeoutPolicy, build_timeout_policy, run_swarm_with_policy
+    from backend.timeout_policy import cap_timeout_policy, build_timeout_policy, run_swarm_with_policy
     from backend.webapp import Runtime
 
     started = time.monotonic()
@@ -260,20 +259,7 @@ async def run_once(
     # CLI/manifest timeout is a benchmark cap.  It can lower a policy's cap,
     # but cannot grant a normal challenge more than that explicit cap.
     benchmark_cap = max(1, int(timeout_s))
-    policy = TimeoutPolicy(
-        profile=resolved_policy.profile,
-        initial_timeout_s=min(resolved_policy.initial_timeout_s, benchmark_cap),
-        max_timeout_s=min(resolved_policy.max_timeout_s, benchmark_cap),
-        extension_s=min(resolved_policy.extension_s or benchmark_cap, benchmark_cap),
-        stall_timeout_s=resolved_policy.stall_timeout_s,
-        max_extensions=resolved_policy.max_extensions,
-        long_lane=resolved_policy.long_lane,
-        reason=resolved_policy.reason,
-    )
-    policy = replace(
-        policy,
-        max_extensions=max(0, (policy.max_timeout_s - policy.initial_timeout_s) // max(1, policy.extension_s)),
-    )
+    policy = cap_timeout_policy(resolved_policy, benchmark_cap)
     oracle = LocalOracle(meta.name, expected_flag)
     tracker = CostTracker()
     settings = runtime.settings()
@@ -307,19 +293,7 @@ async def run_once(
                 final_timed_out = True
                 break
             attempts = attempt + 1
-            attempt_policy = replace(
-                policy,
-                initial_timeout_s=min(policy.initial_timeout_s, remaining),
-                max_timeout_s=min(policy.max_timeout_s, remaining),
-            )
-            attempt_policy = replace(
-                attempt_policy,
-                max_extensions=max(
-                    0,
-                    (attempt_policy.max_timeout_s - attempt_policy.initial_timeout_s)
-                    // max(1, attempt_policy.extension_s),
-                ),
-            )
+            attempt_policy = cap_timeout_policy(policy, remaining)
             swarm = ChallengeSwarm(
                 challenge_dir=str(challenge_dir),
                 meta=meta,
@@ -352,6 +326,7 @@ async def run_once(
                     "stalled": attempt_stalled,
                     "timeout_reason": attempt_reason,
                     "extension_count": run_outcome.extension_count,
+                    "timeout_max_s": run_outcome.policy.max_timeout_s,
                 })
                 fallback_count += int(bool(getattr(swarm, "safety_fallback_model", None)))
                 if not run_outcome.timed_out:
@@ -398,9 +373,9 @@ async def run_once(
             "accepted_attempt": attempts if oracle.accepted else None,
             "analysis_attempts": attempts,
             "retry_on_timeout": retry_on_timeout,
-            "timeout_profile": policy.profile,
-            "timeout_initial_s": policy.initial_timeout_s,
-            "timeout_max_s": policy.max_timeout_s,
+            "timeout_profile": run_outcome.policy.profile if run_outcome else policy.profile,
+            "timeout_initial_s": run_outcome.policy.initial_timeout_s if run_outcome else policy.initial_timeout_s,
+            "timeout_max_s": run_outcome.policy.max_timeout_s if run_outcome else policy.max_timeout_s,
             "timeout_extensions": extension_count_total,
             "timeout_events": timeout_events_total,
             "attempt_reports": attempt_reports,

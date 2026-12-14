@@ -11,7 +11,6 @@ import shutil
 import sys
 import tempfile
 import time
-from dataclasses import replace
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -204,7 +203,7 @@ async def run_once(
     from backend.cost_tracker import CostTracker
     from backend.prompts import ChallengeMeta
     from backend.sandbox import cleanup_orphan_containers, configure_semaphore
-    from backend.timeout_policy import TimeoutPolicy, build_timeout_policy, run_swarm_with_policy
+    from backend.timeout_policy import cap_timeout_policy, build_timeout_policy, run_swarm_with_policy
     from backend.webapp import Runtime
 
     runtime = Runtime()
@@ -222,20 +221,7 @@ async def run_once(
     meta = ChallengeMeta.from_yaml(challenge_dir / "metadata.yml")
     resolved_policy = build_timeout_policy(meta, challenge_dir, runtime.settings())
     benchmark_cap = max(1, int(timeout_s))
-    policy = TimeoutPolicy(
-        profile=resolved_policy.profile,
-        initial_timeout_s=min(resolved_policy.initial_timeout_s, benchmark_cap),
-        max_timeout_s=min(resolved_policy.max_timeout_s, benchmark_cap),
-        extension_s=min(resolved_policy.extension_s or benchmark_cap, benchmark_cap),
-        stall_timeout_s=resolved_policy.stall_timeout_s,
-        max_extensions=resolved_policy.max_extensions,
-        long_lane=resolved_policy.long_lane,
-        reason=resolved_policy.reason,
-    )
-    policy = replace(
-        policy,
-        max_extensions=max(0, (policy.max_timeout_s - policy.initial_timeout_s) // max(1, policy.extension_s)),
-    )
+    policy = cap_timeout_policy(resolved_policy, benchmark_cap)
     oracle = LocalOracle(meta.name, expected_flag)
     tracker = CostTracker()
     if configure_start:
@@ -312,9 +298,9 @@ async def run_once(
                 for solver in getattr(swarm, "solvers", {}).values()
             ),
             "model_fallback_count": int(bool(getattr(swarm, "safety_fallback_model", None))),
-            "timeout_profile": policy.profile,
-            "timeout_initial_s": policy.initial_timeout_s,
-            "timeout_max_s": policy.max_timeout_s,
+            "timeout_profile": run_outcome.policy.profile,
+            "timeout_initial_s": run_outcome.policy.initial_timeout_s,
+            "timeout_max_s": run_outcome.policy.max_timeout_s,
             "timeout_extensions": getattr(run_outcome, "extension_count", 0),
             "admission_wait_s": getattr(run_outcome, "admission_wait_s", 0.0),
             "timeout_events": list(getattr(swarm, "_timeout_events", [])),

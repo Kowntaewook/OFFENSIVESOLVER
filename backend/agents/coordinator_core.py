@@ -98,6 +98,24 @@ async def do_spawn_swarm(deps: CoordinatorDeps, challenge_name: str) -> str:
             coordinator_inbox=deps.coordinator_inbox,
         )
         swarm.extension_admission = deps.extension_admission
+
+        async def _ensure_long_lane() -> bool:
+            """Reserve a long lane if a normal task earns escalation time."""
+            async with deps.spawn_lock:
+                deps.long_lane_active.intersection_update(
+                    set(deps.swarms) | deps.spawn_reservations
+                )
+                if challenge_name in deps.long_lane_active:
+                    return True
+                if len(deps.long_lane_active) >= deps.long_lane_limit:
+                    return False
+                deps.long_lane_active.add(challenge_name)
+                return True
+
+        # The timeout runner invokes this only for a productive promotion of a
+        # normal task.  It keeps the coordinator's scarce long-lane accounting
+        # correct even when the task was initially classified as normal.
+        swarm.ensure_long_lane = _ensure_long_lane
         async with deps.spawn_lock:
             deps.spawn_reservations.discard(challenge_name)
             deps.swarms[challenge_name] = swarm
@@ -105,10 +123,11 @@ async def do_spawn_swarm(deps: CoordinatorDeps, challenge_name: str) -> str:
         async def _run_and_cleanup() -> None:
             run_outcome = await run_swarm_with_policy(swarm, policy)
             result = run_outcome.result
+            final_policy = run_outcome.policy
             timeout_summary = {
-                "timeout_profile": policy.profile,
-                "timeout_initial_s": policy.initial_timeout_s,
-                "timeout_max_s": policy.max_timeout_s,
+                "timeout_profile": final_policy.profile,
+                "timeout_initial_s": final_policy.initial_timeout_s,
+                "timeout_max_s": final_policy.max_timeout_s,
                 "timeout_extensions": run_outcome.extension_count,
                 "elapsed_s": run_outcome.elapsed_s,
                 "timeout_events": list(getattr(swarm, "_timeout_events", [])),

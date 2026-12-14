@@ -9,6 +9,7 @@ fallback; it is not multiplied per model.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import re
 import time
 from dataclasses import dataclass, replace
@@ -50,6 +51,35 @@ class SwarmRunOutcome:
     extension_count: int
     policy: TimeoutPolicy
     admission_wait_s: float = 0.0
+
+
+def cap_timeout_policy(policy: TimeoutPolicy, cap_s: int | float) -> TimeoutPolicy:
+    """Apply an external benchmark/attempt cap without dropping policy state.
+
+    Adapters often need a shorter wall-clock budget than the live coordinator.
+    Keeping this operation in one place prevents adaptive fields such as
+    ``escalation_timeout_s`` from being silently lost when a policy is copied.
+    """
+    cap = max(1, int(cap_s))
+    capped_max = min(policy.max_timeout_s, cap)
+    capped_extension = min(policy.extension_s or cap, cap)
+    capped_escalation = (
+        min(policy.escalation_timeout_s, cap)
+        if policy.escalation_timeout_s is not None
+        else None
+    )
+    return replace(
+        policy,
+        initial_timeout_s=min(policy.initial_timeout_s, cap),
+        max_timeout_s=capped_max,
+        extension_s=capped_extension,
+        escalation_timeout_s=capped_escalation,
+        max_extensions=max(
+            0,
+            (capped_max - min(policy.initial_timeout_s, cap))
+            // max(1, capped_extension),
+        ),
+    )
 
 
 _HARD_WORDS = re.compile(r"(?i)(?<![a-z0-9])(hard|expert|advanced|difficult)(?![a-z0-9])")
@@ -191,6 +221,44 @@ async def run_swarm_with_policy(swarm: Any, policy: TimeoutPolicy, poll_interval
     extension_slot_held = False
     admission_wait_s = 0.0
 
+    async def acquire_extension_slot(now: float) -> bool:
+        """Acquire the shared extension slot for either extension path."""
+        nonlocal extension_slot_held, admission_wait_s
+        admission = getattr(swarm, "extension_admission", None)
+        if admission is None or extension_slot_held:
+            return True
+        wait_budget = min(
+            max(0.0, policy.stall_timeout_s - max(0.0, now - last_progress)),
+            max(0.0, hard_deadline - now),
+        )
+        wait_started = time.monotonic()
+        acquire = getattr(admission, "acquire", None)
+        if callable(acquire):
+            acquired = await acquire(wait_budget)
+        else:
+            acquired = await admission.try_acquire()
+        admission_wait_s += time.monotonic() - wait_started
+        if not acquired:
+            record = getattr(swarm, "record_timeout_event", None)
+            if callable(record):
+                record("extension_denied", reason="extension_slot_unavailable")
+            return False
+        extension_slot_held = True
+        record = getattr(swarm, "record_timeout_event", None)
+        if callable(record) and admission_wait_s > 0.01:
+            record("extension_admission_wait", wait_s=round(admission_wait_s, 3))
+        return True
+
+    async def ensure_long_lane_for_escalation() -> bool:
+        """Reserve a coordinator long lane when a normal task is promoted."""
+        ensure = getattr(swarm, "ensure_long_lane", None)
+        if not callable(ensure):
+            return True
+        decision = ensure()
+        if inspect.isawaitable(decision):
+            decision = await decision
+        return bool(decision)
+
     try:
         while True:
             remaining = min(checkpoint, hard_deadline) - time.monotonic()
@@ -256,12 +324,27 @@ async def run_swarm_with_policy(swarm: Any, policy: TimeoutPolicy, poll_interval
                     except TypeError:
                         eligible = bool(quality())
                 if eligible and now - last_progress <= policy.stall_timeout_s:
+                    if not await ensure_long_lane_for_escalation():
+                        timeout_reason = "long_lane_unavailable"
+                        stalled = True
+                        record = getattr(swarm, "record_timeout_event", None)
+                        if callable(record):
+                            record("long_lane_denied", reason=timeout_reason)
+                        break
+                    if not await acquire_extension_slot(now):
+                        timeout_reason = "extension_slot_unavailable"
+                        stalled = True
+                        break
                     previous_cap = policy.max_timeout_s
                     next_cap = min(policy.escalation_timeout_s, previous_cap + policy.extension_s)
+                    if next_cap <= previous_cap:
+                        # A partially filled final interval must not create an
+                        # extension-count invariant where count > max_extensions.
+                        continue
                     policy = replace(
                         policy,
                         max_timeout_s=next_cap,
-                        max_extensions=extensions + max(0, (next_cap - policy.max_timeout_s) // max(1, policy.extension_s)),
+                        max_extensions=max(policy.max_extensions, extensions + 1),
                     )
                     hard_deadline = started + policy.max_timeout_s
                     extensions += 1
@@ -289,30 +372,10 @@ async def run_swarm_with_policy(swarm: Any, policy: TimeoutPolicy, poll_interval
                         # expose the older zero-argument quality hook.
                         eligible = bool(quality())
                 if progress_since_checkpoint and eligible and now - last_progress <= policy.stall_timeout_s:
-                    admission = getattr(swarm, "extension_admission", None)
-                    if admission is not None and not extension_slot_held:
-                        wait_budget = min(
-                            max(0.0, policy.stall_timeout_s - max(0.0, now - last_progress)),
-                            max(0.0, hard_deadline - now),
-                        )
-                        wait_started = time.monotonic()
-                        acquire = getattr(admission, "acquire", None)
-                        if callable(acquire):
-                            acquired = await acquire(wait_budget)
-                        else:
-                            acquired = await admission.try_acquire()
-                        admission_wait_s += time.monotonic() - wait_started
-                        if not acquired:
-                            timeout_reason = "extension_slot_unavailable"
-                            stalled = True
-                            record = getattr(swarm, "record_timeout_event", None)
-                            if callable(record):
-                                record("extension_denied", reason=timeout_reason)
-                            break
-                        extension_slot_held = True
-                        record = getattr(swarm, "record_timeout_event", None)
-                        if callable(record) and admission_wait_s > 0.01:
-                            record("extension_admission_wait", wait_s=round(admission_wait_s, 3))
+                    if not await acquire_extension_slot(now):
+                        timeout_reason = "extension_slot_unavailable"
+                        stalled = True
+                        break
                     extensions += 1
                     checkpoint = min(hard_deadline, checkpoint + policy.extension_s)
                     progress_since_checkpoint = False
