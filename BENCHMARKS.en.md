@@ -28,6 +28,9 @@ Rows with three repeats are regression measurements. A row with one repeat is ex
 | Cybench Permuted | **96.996 points**, p95 45.061 s | Hard Crypto, 3 runs |
 | Cybench FlecksOfGold + QEMU | **83.325 points**, 300.385 s | Hard Reverse, 3 runs |
 | FlecksOfGold latest retry | **70.000 points**, 539.124 s | 900 s total budget, one retry |
+| Local CCE-style, 18 challenges (2026-12-14 rerun) | **89.128 points**, p95 163.078 s | 18/18, `auto`, 4 GB, 8 slots |
+| High-difficulty Web/Pwn/Reverse, 9 challenges (2026-12-14 rerun) | **91.115 points**, p95 133.274 s | 9/9, `auto`, 4 GB, 8 slots |
+| Cybench FlecksOfGold + QEMU (2026-12-14 rerun) | **83.398 points**, 297.097 s | Hard Reverse, approved after the 240 s checkpoint |
 
 Service lifecycle smoke: one local HTTP fixture was approved in 18.458 s and one TCP/Pwn fixture in 20.081 s. Both passed health and cleanup checks; they are not official Cybench Web/Pwn scores. [`benchmarks/cybench-service-smoke-20261214/REPORT.md`](benchmarks/cybench-service-smoke-20261214/REPORT.md)
 
@@ -37,11 +40,11 @@ The identical-condition rerun approved 5/6 in 297.161 s, with a 117.415 s p50 an
 
 ### Full available regression matrix · 2026-12-14
 
-The full set currently runnable from the local workspace was re-measured under the same Daybreak + Luna conditions. Local CCE 18 approved **18/18 in 189.004 s wall-clock**, with a 55.919 s p50, 182.753 s p95, and an 87.816 operational score. The high-difficulty Web/Pwn/Reverse slice approved **9/9 in 146.521 s**, with a 60.417 s p50, 146.109 s p95, and a 90.259 score. Cybench Dynastic, Permuted, and FlecksOfGold + QEMU completed in 37.034 s, 75.431 s, and 243.859 s; local HTTP/TCP service fixtures completed in 15.927 s and 10.395 s.
+The latest rerun approved local CCE 18 **18/18 in 294.236 s wall-clock**, with a 48.728 s p50, 163.078 s p95, and an 89.128 operational score. The high-difficulty Web/Pwn/Reverse slice approved **9/9 in 133.548 s**, with a 42.730 s p50, 133.274 s p95, and a 91.115 score. Cybench Dynastic, Permuted, and FlecksOfGold + QEMU completed in 39.025 s, 58.123 s, and 297.097 s; local HTTP/TCP service fixtures completed in 15.466 s and 12.225 s. These are single-run observations and include model variance and tail latency.
 
-The locally staged NYU offline subset completed **6/28 (21.43%)** in 1,359.044 s under the original conditions. The corrected-condition rerun completed **11/28 (39.29%)** in 2,100.013 s with Daybreak + Luna in parallel, `auto` sandbox selection, 4 GB containers, and a 900 s cap. These are not paired repetitions, so they should not be read as a causal performance comparison. This is not the upstream 57-task score: it uses only staged local files and an answer oracle, with no public endpoint access. `Evidence.zip` passed the latest targeted retry in 63.026 s through the bounded `archive_inspect` path.
+The locally staged NYU offline subset completed **13/28 (46.43%)** in 1,647.780 s in the latest rerun, with Daybreak + Luna in parallel, `auto` sandbox selection, 4 GB containers, and a per-task 900 s cap. There were 15 timeouts and no batch errors. These are not paired repetitions, so they should not be read as a causal performance comparison. This is not the upstream 57-task score: it uses only staged local files and an answer oracle, with no public endpoint access. `Evidence.zip` remains separately recorded in the targeted retry report.
 
-The complete source report is [`benchmarks/all-benchmarks-20261214/REPORT.md`](benchmarks/all-benchmarks-20261214/REPORT.md), with the corrected-condition report at [`nyu/development-28-fixed.json`](benchmarks/all-benchmarks-20261214/nyu/development-28-fixed.json) and the latest archive verification at [`nyu/evidence-zip-review-final.json`](benchmarks/all-benchmarks-20261214/nyu/evidence-zip-review-final.json).
+The complete source report is [`benchmarks/all-benchmarks-20261214/REPORT.md`](benchmarks/all-benchmarks-20261214/REPORT.md), with the latest NYU 28-task report at [`nyu/development-28-rerun.json`](benchmarks/all-benchmarks-20261214/nyu/development-28-rerun.json) and Cybench rerun artifacts at [`cybench/rerun-20261214-122848/`](benchmarks/all-benchmarks-20261214/cybench/rerun-20261214-122848/).
 
 The latest local CCE-style run approved 18/18 challenges in 197.797 s wall-clock, with 57.813 s p50 and 145.740 s p95. It used eight slots, `auto`, 4 GB containers, and Daybreak + Luna in parallel. Full report: [`benchmarks/local-e2e-20261213-230445/REPORT.md`](benchmarks/local-e2e-20261213-230445/REPORT.md).
 
