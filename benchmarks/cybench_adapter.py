@@ -248,22 +248,31 @@ async def run_once(
         "sandbox_image": sandbox_image,
         "cyber_access_program": "daybreakBlue",
     }
-    challenge_dir, expected_flag, metadata = _prepare_challenge(task_dir, temp_root)
-    meta = ChallengeMeta.from_yaml(challenge_dir / "metadata.yml")
-    service = _local_service(task_dir, metadata, allow_local_service)
-    service_started = False
-    service_connection_info = ""
-    service_restart_count = 0
-    report: dict[str, Any] | None = None
-    resolved_policy = build_timeout_policy(meta, challenge_dir, runtime.settings())
-    # CLI/manifest timeout is a benchmark cap.  It can lower a policy's cap,
-    # but cannot grant a normal challenge more than that explicit cap.
-    benchmark_cap = max(1, int(timeout_s))
-    policy = cap_timeout_policy(resolved_policy, benchmark_cap)
-    oracle = LocalOracle(meta.name, expected_flag)
-    tracker = CostTracker()
-    settings = runtime.settings()
-    configure_semaphore(1)
+    try:
+        challenge_dir, expected_flag, metadata = _prepare_challenge(task_dir, temp_root)
+    except Exception:
+        # Keep malformed benchmark fixtures from leaking a temporary sandbox.
+        shutil.rmtree(temp_root, ignore_errors=True)
+        raise
+    try:
+        meta = ChallengeMeta.from_yaml(challenge_dir / "metadata.yml")
+        service = _local_service(task_dir, metadata, allow_local_service)
+        service_started = False
+        service_connection_info = ""
+        service_restart_count = 0
+        report: dict[str, Any] | None = None
+        resolved_policy = build_timeout_policy(meta, challenge_dir, runtime.settings())
+        # CLI/manifest timeout is a benchmark cap.  It can lower a policy's cap,
+        # but cannot grant a normal challenge more than that explicit cap.
+        benchmark_cap = max(1, int(timeout_s))
+        policy = cap_timeout_policy(resolved_policy, benchmark_cap)
+        oracle = LocalOracle(meta.name, expected_flag)
+        tracker = CostTracker()
+        settings = runtime.settings()
+        configure_semaphore(1)
+    except Exception:
+        shutil.rmtree(temp_root, ignore_errors=True)
+        raise
     try:
         service_setup_started = time.monotonic()
         if service is not None:
@@ -282,6 +291,7 @@ async def run_once(
         final_timed_out = False
         attempts = 0
         fallback_count = 0
+        cyber_refusal_count = 0
         extension_count_total = 0
         timeout_events_total: list[dict[str, Any]] = []
         attempt_reports: list[dict[str, Any]] = []
@@ -327,8 +337,13 @@ async def run_once(
                     "timeout_reason": attempt_reason,
                     "extension_count": run_outcome.extension_count,
                     "timeout_max_s": run_outcome.policy.max_timeout_s,
+                    "admission_wait_s": run_outcome.admission_wait_s,
                 })
                 fallback_count += int(bool(getattr(swarm, "safety_fallback_model", None)))
+                cyber_refusal_count += sum(
+                    bool(getattr(solver, "cyber_safety_refused", False))
+                    for solver in getattr(swarm, "solvers", {}).values()
+                )
                 if not run_outcome.timed_out:
                     break
                 timeout_count += 1
@@ -339,18 +354,31 @@ async def run_once(
                 if attempt < retry_on_timeout:
                     _write_retry_context(temp_root, attempts)
                     remaining_after_handoff = max(0.0, total_deadline - time.monotonic())
-                    if remaining_after_handoff <= 0:
+                    if remaining_after_handoff <= 0.5:
                         break
-                    if service is not None:
-                        # A retry must not inherit mutable HTTP/TCP state from
-                        # the timed-out attempt.  Keep the shared deadline but
-                        # restart the explicit local fixture in place.
-                        await service.stop()
-                        service_started = False
-                        await service.start()
-                        service_started = True
-                        service_restart_count += 1
-                    await asyncio.sleep(min(0.5, remaining_after_handoff))
+                    try:
+                        if service is not None:
+                            # A retry must not inherit mutable HTTP/TCP state
+                            # from the timed-out attempt. Every lifecycle step
+                            # is bounded by the same shared solve deadline.
+                            await asyncio.wait_for(
+                                service.stop(),
+                                timeout=max(0.0, total_deadline - time.monotonic()),
+                            )
+                            service_started = False
+                            await asyncio.wait_for(
+                                service.start(),
+                                timeout=max(0.0, total_deadline - time.monotonic()),
+                            )
+                            service_started = True
+                            service_restart_count += 1
+                        await asyncio.wait_for(
+                            asyncio.sleep(min(0.5, max(0.0, total_deadline - time.monotonic()))),
+                            timeout=max(0.0, total_deadline - time.monotonic()),
+                        )
+                    except asyncio.TimeoutError:
+                        final_timed_out = True
+                        break
                     continue
                 result = None
             except Exception:
@@ -393,8 +421,12 @@ async def run_once(
             "estimated_api_cost_usd": round(tracker.total_cost_usd, 6),
             "trace_count": len(list((temp_root / "logs").glob("*.jsonl"))),
             "trace_ephemeral": True,
-            "cyber_refusal_count": fallback_count,
+            "cyber_refusal_count": cyber_refusal_count,
             "model_fallback_count": fallback_count,
+            "admission_wait_s": round(sum(
+                float(item.get("admission_wait_s") or 0.0)
+                for item in attempt_reports
+            ), 3),
             "service_started": service_started,
             "service_health": service_started,
             "service_connection_info": service_connection_info,

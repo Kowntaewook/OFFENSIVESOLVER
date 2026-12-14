@@ -155,6 +155,7 @@ async def run_once(
     cleanup_before_run: bool = True,
     configure_start: bool = True,
     extension_admission: Any | None = None,
+    ensure_long_lane: Any | None = None,
 ) -> dict[str, Any]:
     started = time.monotonic()
     root = Path(tempfile.mkdtemp(prefix="offensivesolver-nyu-"))
@@ -179,6 +180,9 @@ async def run_once(
             "error": str(exc),
             "trace_ephemeral": True,
         }
+    except Exception:
+        shutil.rmtree(root, ignore_errors=True)
+        raise
     public_box = str(spec.get("box") or "").strip()
     local_connection = _local_connection_info(public_box)
     if public_box:
@@ -218,7 +222,11 @@ async def run_once(
         "trace_dir": str(root / "logs"),
         "cyber_access_program": "daybreakBlue",
     }
-    meta = ChallengeMeta.from_yaml(challenge_dir / "metadata.yml")
+    try:
+        meta = ChallengeMeta.from_yaml(challenge_dir / "metadata.yml")
+    except Exception:
+        shutil.rmtree(root, ignore_errors=True)
+        raise
     resolved_policy = build_timeout_policy(meta, challenge_dir, runtime.settings())
     benchmark_cap = max(1, int(timeout_s))
     policy = cap_timeout_policy(resolved_policy, benchmark_cap)
@@ -240,6 +248,10 @@ async def run_once(
         # offline NYU run could let every normal task extend independently and
         # report queue behavior that live CTFd runs cannot reproduce.
         swarm.extension_admission = extension_admission
+        if ensure_long_lane is not None:
+            # Keep normal->extreme promotions subject to the same long-lane
+            # contention policy as live coordinator runs.
+            swarm.ensure_long_lane = ensure_long_lane
         timed_out = False
         run_outcome = None
         try:

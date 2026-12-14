@@ -57,6 +57,8 @@ async def run_suite(
     concurrency = max(1, int(concurrency))
     semaphore = asyncio.Semaphore(concurrency)
     extension_admission = ExtensionAdmission(max(1, int(extension_slots)))
+    long_lane_limit = max(1, min(2, (concurrency + 3) // 4))
+    long_lane_admission = ExtensionAdmission(long_lane_limit)
     started = time.monotonic()
 
     from backend.sandbox import cleanup_orphan_containers, configure_semaphore
@@ -69,6 +71,16 @@ async def run_suite(
 
     async def run_task(task_dir: Path) -> dict[str, Any]:
         async with semaphore:
+            lane_held = False
+
+            async def ensure_long_lane() -> bool:
+                nonlocal lane_held
+                if lane_held:
+                    return True
+                acquired = await long_lane_admission.try_acquire()
+                lane_held = acquired
+                return acquired
+
             try:
                 report = await run_once(
                     task_dir,
@@ -77,6 +89,7 @@ async def run_suite(
                     cleanup_before_run=False,
                     configure_start=False,
                     extension_admission=extension_admission,
+                    ensure_long_lane=ensure_long_lane,
                 )
                 report["batch_status"] = "completed"
                 return report
@@ -90,6 +103,9 @@ async def run_suite(
                     "batch_status": "error",
                     "error": str(exc),
                 }
+            finally:
+                if lane_held:
+                    long_lane_admission.release()
 
     reports = await asyncio.gather(*(run_task(path) for path in task_dirs))
     accepted = sum(bool(report.get("accepted")) for report in reports)
@@ -120,6 +136,7 @@ async def run_suite(
         "elapsed_s": round(time.monotonic() - started, 3),
         "concurrency": concurrency,
         "extension_slots": extension_admission.limit,
+        "long_lane_limit": long_lane_admission.limit,
         "timeout_s": timeout_s,
         "tasks": reports,
     }

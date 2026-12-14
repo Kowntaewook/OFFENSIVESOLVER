@@ -102,8 +102,13 @@ async def do_spawn_swarm(deps: CoordinatorDeps, challenge_name: str) -> str:
         async def _ensure_long_lane() -> bool:
             """Reserve a long lane if a normal task earns escalation time."""
             async with deps.spawn_lock:
+                active_swarms = {
+                    name
+                    for name in deps.swarms
+                    if name not in deps.swarm_tasks or not deps.swarm_tasks[name].done()
+                }
                 deps.long_lane_active.intersection_update(
-                    set(deps.swarms) | deps.spawn_reservations
+                    active_swarms | deps.spawn_reservations
                 )
                 if challenge_name in deps.long_lane_active:
                     return True

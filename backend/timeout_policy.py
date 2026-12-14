@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import math
 import re
 import time
 from dataclasses import dataclass, replace
@@ -76,8 +77,10 @@ def cap_timeout_policy(policy: TimeoutPolicy, cap_s: int | float) -> TimeoutPoli
         escalation_timeout_s=capped_escalation,
         max_extensions=max(
             0,
-            (capped_max - min(policy.initial_timeout_s, cap))
-            // max(1, capped_extension),
+            math.ceil(
+                max(0, capped_max - min(policy.initial_timeout_s, cap))
+                / max(1, capped_extension)
+            ),
         ),
     )
 
@@ -158,7 +161,7 @@ def build_timeout_policy(meta: Any, challenge_dir: str | Path, settings: Any | N
     difficulty_level = int(difficulty_match.group(1)) if difficulty_match else 0
 
     if _EXTREME_WORDS.search(label) or difficulty_level >= 5:
-        return TimeoutPolicy("extreme", initial, extreme_cap, extension, stall, max(0, (extreme_cap - initial) // extension), True, "explicit extreme difficulty label")
+        return TimeoutPolicy("extreme", initial, extreme_cap, extension, stall, max(0, math.ceil((extreme_cap - initial) / extension)), True, "explicit extreme difficulty label")
 
     if _HARD_WORDS.search(label) or difficulty_level >= 4 or heavy or (binary and binary_family):
         reason = "explicit hard difficulty label" if _HARD_WORDS.search(label) or difficulty_level >= 4 else "artifact/service complexity signal"
@@ -166,12 +169,12 @@ def build_timeout_policy(meta: Any, challenge_dir: str | Path, settings: Any | N
             reason = "large or analysis-heavy artifact"
         elif binary:
             reason = "binary artifact in reverse/pwn family"
-        return TimeoutPolicy("hard", initial, hard_cap, extension, stall, max(0, (hard_cap - initial) // extension), True, reason, extreme_cap)
+        return TimeoutPolicy("hard", initial, hard_cap, extension, stall, max(0, math.ceil((hard_cap - initial) / extension)), True, reason, extreme_cap)
 
     # A service-backed challenge with multiple local artifacts is allowed one
     # bounded extension even when the platform omitted a difficulty tag.
     if has_service and service_family and (heavy or total_bytes >= 2 * 1024 * 1024):
-        return TimeoutPolicy("service-complex", initial, hard_cap, extension, stall, max(0, (hard_cap - initial) // extension), True, "service plus local complexity signal", extreme_cap)
+        return TimeoutPolicy("service-complex", initial, hard_cap, extension, stall, max(0, math.ceil((hard_cap - initial) / extension)), True, "service plus local complexity signal", extreme_cap)
 
     # Even when metadata is sparse, a solver that is making meaningful
     # progress should not be killed exactly at the normal checkpoint.  Keep
@@ -185,7 +188,7 @@ def build_timeout_policy(meta: Any, challenge_dir: str | Path, settings: Any | N
         hard_cap,
         extension,
         stall,
-        max(0, (hard_cap - initial) // extension),
+        max(0, math.ceil((hard_cap - initial) / extension)),
         False,
         "progress-aware default budget",
         extreme_cap,

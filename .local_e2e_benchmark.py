@@ -661,7 +661,13 @@ async def main():
         published_at=time.time()
         records.update(prepared); file_blobs.update(prepared_files)
         print(f"BENCHMARK_STARTED models={','.join(MODELS)} slots={SLOTS} challenges={len(records)}",flush=True)
-        deadline=time.monotonic()+TIMEOUT
+        # TIMEOUT is a per-queue-wave watchdog.  A single global 1,200 s
+        # deadline would cancel later waves before their per-challenge
+        # adaptive budgets (900/1,200 s) can be exercised.
+        queue_waves=max(1, math.ceil(len(records) / max(1, SLOTS)))
+        suite_deadline_s=TIMEOUT * queue_waves
+        deadline=time.monotonic()+suite_deadline_s
+        batch_completed=False
         reported=set(); last_heartbeat=time.monotonic()
         while time.monotonic()<deadline:
             count=len(accepted)
@@ -671,7 +677,9 @@ async def main():
                 active=sum(1 for t in runtime.deps.swarm_tasks.values() if not t.done())
                 print(f"HEARTBEAT accepted={count}/{len(records)} active_challenges={active} elapsed={time.time()-published_at:.1f}s",flush=True)
                 last_heartbeat=time.monotonic()
-            if count==len(records) and len(runtime.deps.results)==len(records): break
+            if count==len(records) and len(runtime.deps.results)==len(records):
+                batch_completed=True
+                break
             # Runtime prunes finished swarms when it starts later queue items, so
             # len(deps.swarms) can never reliably represent how many challenges
             # reached a terminal state. Each solver writes a terminal `stop`
@@ -689,8 +697,10 @@ async def main():
             if (terminal_traces >= expected_traces
                     and not any(not task.done() for task in runtime.deps.swarm_tasks.values())
                     and not runtime.pending):
+                batch_completed=True
                 break
             await asyncio.sleep(.5)
+        batch_deadline_reached=not batch_completed
         tail=time.monotonic()+20
         while time.monotonic()<tail and len(runtime.deps.results)<len(accepted): await asyncio.sleep(.25)
 
@@ -766,6 +776,19 @@ async def main():
             detected=get_event_time(runtime,name,"새 문제 등록")
             started=get_event_time(runtime,name,"시작 ·")
             result=runtime.deps.results.get(name,{}) if runtime.deps else {}
+            if batch_deadline_reached and not result and not acc:
+                # runtime.stop() will reap an active task after the watchdog;
+                # preserve that distinction from a solver's own timeout.
+                result={
+                    "status":"timeout",
+                    "timed_out":True,
+                    "timeout_reason":"batch_deadline",
+                    "timeout_profile":"batch",
+                    "timeout_initial_s":None,
+                    "timeout_max_s":None,
+                    "timeout_extensions":0,
+                    "stalled":False,
+                }
             rows.append({
                 "name":name,"category":item["category"],"detected_at":detected,
                 "worker_started_at":started,"accepted_at":acc["at"] if acc else None,
@@ -834,6 +857,8 @@ async def main():
                  "cyber_refusal_flow":"Daybreak and Luna run in parallel; no duplicate Luna fallback is created after a refusal.",
                  "challenge_count":len(records),"accepted_count":len(accepted),
                  "solve_rate":round(len(accepted) / len(records), 4) if records else 0.0,
+                 "queue_waves":queue_waves,"batch_deadline_s":suite_deadline_s,
+                 "batch_deadline_reached":batch_deadline_reached,
                  "tail_challenge":tail_row["name"] if tail_row else None,
                  "tail_s":tail_row["publish_to_accept_s"] if tail_row else None,
                  "attempt_count":len(attempts),
@@ -874,6 +899,7 @@ async def main():
         "- 실행 모델: Daybreak + Luna 병렬 실행 · Daybreak 거절 시 이미 실행 중인 Luna 결과 사용",
         f"- 분야/수: {category_scope} (CCE 스타일 난이도)",
         f"- 동시 문제 슬롯: {SLOTS}",
+        f"- 배치 watchdog: {summary.get('batch_deadline_s','—')}초 ({'도달' if summary.get('batch_deadline_reached') else '미도달'})",
         f"- 샌드박스 이미지 프로필: {BENCHMARK_SANDBOX_IMAGE} · 메모리 {BENCHMARK_MEMORY_LIMIT}",
         f"- 문제 풀이·CTFd 승인 경과: {summary.get('solve_duration_s',0)}초",
         f"- CTFd 정답 승인: {summary.get('accepted_count',0)}/{summary.get('challenge_count',12)}",

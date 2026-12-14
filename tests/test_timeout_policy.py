@@ -90,6 +90,11 @@ def test_external_cap_preserves_adaptive_escalation_state() -> None:
     assert benchmark_capped.escalation_timeout_s == 900
     assert benchmark_capped.max_extensions == 2
 
+    partial = cap_timeout_policy(policy, 850)
+    assert partial.max_timeout_s == 850
+    # 300 -> 600 -> 850: the final extension is intentionally partial.
+    assert partial.max_extensions == 2
+
 
 def test_challenge_meta_round_trips_source_difficulty(tmp_path: Path) -> None:
     from backend.prompts import ChallengeMeta
