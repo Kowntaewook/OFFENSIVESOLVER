@@ -76,7 +76,7 @@ See [`benchmarks/REGRESSION_SUMMARY.md`](benchmarks/REGRESSION_SUMMARY.md) and t
 
 ## Timeout policy
 
-The same bounded policy applies to Web, Pwn, Crypto, Forensics, and Misc as well as Reverse: a 300 s initial budget, extension to 900 s for objective progress on normal/hard tasks, and a default 1,200 s extreme cap. `challenge_timeout_extreme_s` can raise the extreme cap to 10,800 s for exceptionally long authorized tasks. The 240 s point is an observation checkpoint, not an automatic extension. Daybreak, Luna fallback, and sandbox retries share the challenge's total budget. Repeated tool calls without a new finding, validated result, or approval do not earn an extension.
+The same bounded policy applies to Web, Pwn, Crypto, Forensics, and Misc as well as Reverse: a 300 s initial budget, progress-earned 300 s extensions to 900 s for normal/hard tasks, and one-extension-at-a-time promotion to the configured extreme cap when objective progress continues at the hard cap. The default extreme cap is 1,200 s; `challenge_timeout_extreme_s` can raise it to 10,800 s for exceptionally long authorized tasks. The 240 s point is an observation checkpoint, not an automatic extension. Daybreak, Luna fallback, and sandbox retries share the challenge's total budget. Repeated tool calls without a new finding, validated result, or approval do not earn an extension, and stalled tasks are not promoted.
 
 ## Scope and limitations
 

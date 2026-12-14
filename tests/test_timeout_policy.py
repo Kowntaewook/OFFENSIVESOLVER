@@ -41,9 +41,12 @@ def test_timeout_profiles_are_category_independent(tmp_path) -> None:
     assert hard_crypto.max_timeout_s >= normal.max_timeout_s
     assert hard_crypto.long_lane is True
     assert normal.max_timeout_s == 900
+    assert normal.escalation_timeout_s == 1200
+    assert hard_crypto.escalation_timeout_s == 1200
     assert normal.long_lane is False
     assert normal.max_extensions == 2
     assert extreme.max_timeout_s > hard_crypto.max_timeout_s
+    assert extreme.escalation_timeout_s is None
 
 
 def test_source_difficulty_field_is_honored(tmp_path) -> None:
@@ -171,6 +174,50 @@ def test_runner_extends_only_when_progress_is_observed() -> None:
         assert stalled_outcome.stalled is True
         assert stalled_outcome.extension_count == 0
         assert stalled.killed is True
+
+    asyncio.run(scenario())
+
+
+def test_runner_promotes_hard_cap_only_with_continued_progress() -> None:
+    class FakeSwarm:
+        class Challenge:
+            name = "progressive-hard"
+
+        meta = Challenge()
+
+        def __init__(self) -> None:
+            self.progress = 0
+            self.events: list[tuple[str, dict]] = []
+            self.killed = False
+
+        def progress_snapshot(self):
+            return {"progress_seq": self.progress, "confirmed": False}
+
+        def progress_eligible_for_extension(self, _count: int = 0):
+            return True
+
+        async def run(self):
+            await asyncio.sleep(0.02)
+            self.progress = 1
+            await asyncio.sleep(0.02)
+            self.progress = 2
+            await asyncio.sleep(0.02)
+            return "done"
+
+        def kill(self):
+            self.killed = True
+
+        def record_timeout_event(self, event_type: str, **details):
+            self.events.append((event_type, details))
+
+    async def scenario() -> None:
+        swarm = FakeSwarm()
+        policy = TimeoutPolicy("hard", 0.03, 0.06, 0.03, 0.20, 1, True, "test", 0.09)
+        outcome = await run_swarm_with_policy(swarm, policy, poll_interval_s=0.005)
+        assert outcome.timed_out is False
+        assert outcome.extension_count >= 1
+        assert outcome.policy.max_timeout_s == 0.09
+        assert any(event == "policy_escalated" for event, _ in swarm.events)
 
     asyncio.run(scenario())
 

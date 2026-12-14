@@ -30,7 +30,7 @@ Archives are inspected through member headers without extraction or execution. I
 
 ## Timeouts and the long lane
 
-Every category uses the same bounded policy: normal 300→900 s, hard 300→900 s, and extreme 300→1,200 s. The 240 s point is an observation checkpoint. Extensions require a new finding, validated result, or approval; Daybreak/Luna and sandbox retries share the challenge budget.
+Every category uses the same bounded policy: normal/hard start at 300 s and extend to 900 s, then may promote one 300 s extension at a time up to the configured extreme cap if objective progress continues at the hard cap. Extreme starts at 300 s and defaults to a 1,200 s cap. The 240 s point is an observation checkpoint. Extensions require a new finding, validated result, or approval; stalled work is not promoted. Daybreak/Luna and sandbox retries share the challenge budget.
 
 Progress extensions use a shared admission gate in both the live coordinator and the offline batch runner. The default `challenge_timeout_extension_slots` is 2. A progressing task waits for a slot within its hard-deadline/stall budget and records `admission_wait_s`; the slot is released only after timeout cleanup has reaped the swarm.
 

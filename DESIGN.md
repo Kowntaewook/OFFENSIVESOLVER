@@ -30,7 +30,7 @@ archive는 추출·실행하지 않고 멤버 헤더만 예산 안에서 확인�
 
 ## timeout과 long lane
 
-모든 분야에 `normal` 300→900초, `hard` 300→900초, `extreme` 기본 300→1,200초 상한을 적용합니다. 실제 대회의 매우 긴 문제는 `challenge_timeout_extreme_s` 설정으로 최대 10,800초까지 올릴 수 있지만, 새 finding·검증 결과·승인 플래그 같은 관찰 가능한 progress가 있을 때만 연장됩니다. 단순히 도구를 반복 호출하는 작업에는 긴 예산을 부여하지 않습니다. 240초는 progress 관찰 지점이며 자동 연장을 직접 발동하지 않습니다. Daybreak/Luna와 sandbox 재시도는 같은 문제 예산을 공유합니다.
+모든 분야에 `normal` 300→900초, `hard` 300→900초, `extreme` 기본 300→1,200초 상한을 적용합니다. `normal`/`hard`가 900초에 도달해도 새 finding·검증 결과·승인 플래그 같은 관찰 가능한 progress가 이어지면 extreme 상한까지 300초 단위로 자동 승격합니다. `challenge_timeout_extreme_s` 설정으로 최대 10,800초까지 올릴 수 있지만, 정체된 작업에는 추가 예산을 부여하지 않습니다. 240초는 progress 관찰 지점이며 자동 연장을 직접 발동하지 않습니다. Daybreak/Luna와 sandbox 재시도는 같은 문제 예산을 공유합니다.
 
 progress extension은 live coordinator와 offline batch가 공유 admission gate를 사용합니다. 기본 `challenge_timeout_extension_slots`는 2개이며, 진행 중인 task는 hard deadline·stall 예산 안에서 slot을 cancellation-aware하게 기다립니다. timeout cleanup이 끝난 뒤에만 slot을 반환하며 대기 시간은 `admission_wait_s`로 기록합니다.
 

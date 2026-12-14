@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +31,11 @@ class TimeoutPolicy:
     max_extensions: int
     long_lane: bool
     reason: str
+    # Non-extreme policies may promote one extension at a time to this cap
+    # when the solver is still making objective progress at the hard cap.
+    # ``None`` preserves the fixed-budget behavior for explicit extreme and
+    # small test policies.
+    escalation_timeout_s: int | None = None
 
 
 @dataclass(frozen=True)
@@ -131,12 +136,12 @@ def build_timeout_policy(meta: Any, challenge_dir: str | Path, settings: Any | N
             reason = "large or analysis-heavy artifact"
         elif binary:
             reason = "binary artifact in reverse/pwn family"
-        return TimeoutPolicy("hard", initial, hard_cap, extension, stall, max(0, (hard_cap - initial) // extension), True, reason)
+        return TimeoutPolicy("hard", initial, hard_cap, extension, stall, max(0, (hard_cap - initial) // extension), True, reason, extreme_cap)
 
     # A service-backed challenge with multiple local artifacts is allowed one
     # bounded extension even when the platform omitted a difficulty tag.
     if has_service and service_family and (heavy or total_bytes >= 2 * 1024 * 1024):
-        return TimeoutPolicy("service-complex", initial, hard_cap, extension, stall, max(0, (hard_cap - initial) // extension), True, "service plus local complexity signal")
+        return TimeoutPolicy("service-complex", initial, hard_cap, extension, stall, max(0, (hard_cap - initial) // extension), True, "service plus local complexity signal", extreme_cap)
 
     # Even when metadata is sparse, a solver that is making meaningful
     # progress should not be killed exactly at the normal checkpoint.  Keep
@@ -153,6 +158,7 @@ def build_timeout_policy(meta: Any, challenge_dir: str | Path, settings: Any | N
         max(0, (hard_cap - initial) // extension),
         False,
         "progress-aware default budget",
+        extreme_cap,
     )
 
 
@@ -230,6 +236,47 @@ async def run_swarm_with_policy(swarm: Any, policy: TimeoutPolicy, poll_interval
 
             if now < checkpoint:
                 continue
+
+            # A hard/normal task can earn a further, one-extension-at-a-time
+            # promotion up to the configured extreme cap.  This is deliberately
+            # gated by the same objective-progress and stall checks as ordinary
+            # extensions; an idle solver never receives a free 1,200/10,800 s
+            # wait.  Explicit extreme policies already use their final cap.
+            if (
+                extensions >= policy.max_extensions
+                and policy.escalation_timeout_s is not None
+                and policy.max_timeout_s < policy.escalation_timeout_s
+                and progress_since_checkpoint
+            ):
+                eligible = True
+                quality = getattr(swarm, "progress_eligible_for_extension", None)
+                if callable(quality):
+                    try:
+                        eligible = bool(quality(extensions))
+                    except TypeError:
+                        eligible = bool(quality())
+                if eligible and now - last_progress <= policy.stall_timeout_s:
+                    previous_cap = policy.max_timeout_s
+                    next_cap = min(policy.escalation_timeout_s, previous_cap + policy.extension_s)
+                    policy = replace(
+                        policy,
+                        max_timeout_s=next_cap,
+                        max_extensions=extensions + max(0, (next_cap - policy.max_timeout_s) // max(1, policy.extension_s)),
+                    )
+                    hard_deadline = started + policy.max_timeout_s
+                    extensions += 1
+                    checkpoint = min(hard_deadline, checkpoint + policy.extension_s)
+                    progress_since_checkpoint = False
+                    record = getattr(swarm, "record_timeout_event", None)
+                    if callable(record):
+                        record(
+                            "policy_escalated",
+                            from_max_timeout_s=previous_cap,
+                            max_timeout_s=policy.max_timeout_s,
+                            extension_count=extensions,
+                            reason="continued progress at hard cap",
+                        )
+                    continue
 
             if extensions < policy.max_extensions and now < hard_deadline:
                 eligible = True

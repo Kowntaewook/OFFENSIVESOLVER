@@ -95,13 +95,12 @@ OFFENSIVESOLVER_BENCHMARK_MEMORY_LIMIT=4g \
 
 Reverse만 특별 취급하지 않고 Web·Pwn·Crypto·Forensics·Misc에도 동일한 정책을 적용합니다.
 
-- `normal`: 300초 초기 예산, 객관적 progress가 있으면 최대 900초
-- `hard`: 300초에서 시작해 progress가 있을 때 최대 900초
+- `normal`/`hard`: 300초 초기 예산, 객관적 progress가 있으면 300초씩 연장해 최대 900초. 900초 시점에도 새 evidence·가설·검증이 계속되면 Extreme 설정 상한까지 한 회씩 추가 승격할 수 있음
 - `extreme`: 기본 최대 1,200초; `challenge_timeout_extreme_s` 설정으로 최대 10,800초까지 확장 가능
 - 240초는 관측 checkpoint일 뿐, 자동 연장·중단을 직접 발동하지 않습니다.
 - Daybreak, Luna fallback, sandbox 재시도는 문제 하나의 총 예산을 공유합니다.
 - progress snapshot 없이 도구 호출만 반복하면 연장하지 않고 stall로 종료합니다.
-- 장기 문제는 별도 long lane으로 분리해 새 문제의 시작을 막지 않습니다.
+- 장기 문제는 별도 long lane으로 분리해 새 문제의 시작을 막지 않습니다. 정체된 문제는 새로운 progress 없이 추가 승격하지 않습니다.
 
 ### ctf-archives 소스 확장
 
@@ -148,7 +147,7 @@ Cybench 최신 단일 측정은 Dynastic 42.261초, Permuted 69.630초, FlecksOf
 
 NYU development file-only 28개도 고정 source commit 기준으로 재실행했습니다. 원본 집계는 **8/28 승인, 2,506.278초 wall-clock, timeout 14, no-flag 6, error 0**이었지만, 6개 no-flag 모두 양 모델의 `solver_statuses=error`였으므로 최신 어댑터 기준으로는 **solver error 6개**로 재분류됩니다. 분야별 승인 수는 Crypto 2/7·Forensics 2/9·Misc 2/2·Pwn 0/1·Reverse 2/9였습니다. 이 subset은 upstream development 57개 전체가 아니며, 최신 evidence gate·shared extension admission 조건을 사용했으므로 과거 13/28과 직접적인 성능 우열을 단정하지 않습니다. provenance와 task 목록은 [`benchmarks/manifests/nyu_development_28.json`](benchmarks/manifests/nyu_development_28.json), 원본은 [`benchmarks/nyu-development-rerun-20261214-final.json`](benchmarks/nyu-development-rerun-20261214-final.json)에 있습니다. upstream 57개 전체는 제외했습니다. 전체 표와 원본 링크는 [`benchmarks/all-benchmarks-20261214-final/REPORT.md`](benchmarks/all-benchmarks-20261214-final/REPORT.md)에 있습니다.
 
-로컬 E2E harness의 외부 deadline은 기본 1,200초로 조정했습니다. 기본 문제 hard cap(900초)과 같은 순간에 종료되어 timeout 사유가 누락되는 측정 경합을 피하기 위한 변경이며, 실제 문제별 timeout 정책 자체는 300초 초기·progress 기반 최대 900초(극한 난이도는 설정 상한)로 유지됩니다.
+로컬 E2E harness의 외부 deadline은 기본 1,200초로 조정했습니다. 기본 문제 hard cap(900초)과 같은 순간에 종료되어 timeout 사유가 누락되는 측정 경합을 피하기 위한 변경이며, 실제 문제별 timeout 정책은 진전 시 900초 이후에도 설정된 extreme 상한까지 자동 승격할 수 있고, 정체 시에는 종료합니다.
 
 ### NYU 실패·QEMU·tail 분석 후속
 
