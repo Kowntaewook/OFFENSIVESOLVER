@@ -76,6 +76,37 @@ async def do_list_files(sandbox, path: str = "/challenge/distfiles") -> str:
     return out or f"{path} is empty."
 
 
+async def do_archive_inspect(sandbox, path: str) -> str:
+    """Inspect archive metadata without extracting any member.
+
+    The host-side preflight may encounter ZIP formats that Python's
+    ``zipfile`` cannot parse, and CTF archives can deliberately declare
+    enormous uncompressed sizes.  Keep the solver on the bounded `file` /
+    `zipinfo` path instead of making an archive parser failure fatal.
+    """
+    candidate = Path(path)
+    allowed_roots = (Path("/challenge/distfiles"), Path("/challenge/workspace"))
+    if candidate.is_absolute() is False or ".." in candidate.parts or not any(
+        candidate == root or root in candidate.parents for root in allowed_roots
+    ):
+        return "Archive inspection blocked: path must stay under /challenge/distfiles or /challenge/workspace."
+
+    quoted = shlex.quote(str(candidate))
+    command = (
+        f"file --brief --dereference -- {quoted} 2>&1; "
+        f"case {quoted} in "
+        f"*.zip|*.ZIP) (zipinfo -l -- {quoted} 2>&1 || true) | head -n 128 ;; "
+        f"*.tar|*.tar.gz|*.tgz|*.tar.xz|*.tar.bz2) (tar -tvf {quoted} 2>&1 || true) | head -n 128 ;; "
+        f"*) echo 'No bounded archive listing available for this suffix.' ;; esac"
+    )
+    result = await sandbox.exec(command, timeout_s=15)
+    output = result.stdout or result.stderr or "(no archive metadata returned)"
+    return _truncate(
+        "Archive metadata only; no member was extracted.\n" + output,
+        limit=12_000,
+    )
+
+
 async def do_submit_flag(ctfd, challenge_name: str, flag: str) -> tuple[str, bool]:
     """Submit a flag. Returns (display_message, is_confirmed)."""
     flag = flag.strip()

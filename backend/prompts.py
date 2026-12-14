@@ -202,13 +202,18 @@ def build_prompt(
         web_hint = "Web: inspect the published challenge origin with `web_fetch`; requests to other origins are blocked."
         submit_hint = "**Verify every candidate with `submit_flag '<flag>'`** (bash command) before reporting."
 
+    archive_hint = (
+        "For archives, call `archive_inspect` first; it returns bounded `file`/`zipinfo`/`tar` metadata without extraction."
+        if has_named_tools
+        else "For archives, run bounded `file` and `zipinfo -l`/`tar -tvf` commands first; do not extract any member until its size and name are verified."
+    )
     evidence_guidance = [
         "## Evidence and validation",
         "Maintain `/challenge/workspace/evidence.md` as a short ledger with three headings: confirmed observations, unverified hypotheses, and the next discriminating check. Update it when a tool result changes your view.",
         "Treat disassembly and decompiler output as evidence to verify, not ground truth. For each leading hypothesis, name a check that could disprove it; run candidate inputs against the attached executable or a small oracle script before claiming a reverse/crypto solve.",
         "For web work, keep track of method, path, session state, parameter names, and response signals already exercised; use the persistent scoped web session and avoid repeating an unchanged request without a new hypothesis.",
         "For pwn, record each verified stage (bug, reproducible local PoC, required runtime leak, usable primitive, final flag path), preserve known-good steps across retries, and use interactive TCP tools when the service requires multiple exchanges.",
-        "For archives, start with `file`, `zipinfo -l`, or `unzip -l` before extracting. If Python `zipfile` reports an unsupported version or an entry declares an enormous uncompressed size, treat it as archive metadata/possible zip-bomb evidence; do not extract the whole archive. Use `unzip -p` only for a selected, bounded member and write outputs under `/challenge/workspace`.",
+        f"{archive_hint} If Python `zipfile` reports an unsupported version or an entry declares an enormous uncompressed size, treat it as archive metadata/possible zip-bomb evidence; do not extract the whole archive. Use `unzip -p` only for a selected, bounded member and write outputs under `/challenge/workspace`.",
         "",
     ]
 

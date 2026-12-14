@@ -68,6 +68,9 @@ class CTFdPoller:
             self._known_solved = set(solved)
         except Exception as e:
             logger.warning("Initial poll error: %s", e)
+            # Do not start a live queue with an unknown solved set. Callers can
+            # retry startup once CTFd authentication/network is healthy.
+            raise
 
     async def stop(self) -> None:
         self._stop.set()

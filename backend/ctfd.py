@@ -25,10 +25,13 @@ def normalize_ctfd_url(value: str) -> str:
         raw = f"https://{raw}"
     parsed = urlsplit(raw)
     path_parts = [part for part in parsed.path.split("/") if part]
-    for index, part in enumerate(path_parts):
-        if part.lower() in {"challenges", "login", "register", "scoreboard", "teams", "users"}:
-            path_parts = path_parts[:index]
-            break
+    page_segments = {"challenges", "login", "register", "scoreboard", "teams", "users"}
+    # Strip only the page suffix, never the first matching segment. A reverse
+    # proxy mount may itself be named `/users`, `/teams`, or `/login`.
+    if path_parts and path_parts[-1].lower() in page_segments:
+        path_parts.pop()
+    elif len(path_parts) >= 2 and path_parts[-2].lower() in page_segments:
+        del path_parts[-2:]
     path = "/" + "/".join(path_parts) if path_parts else ""
     return urlunsplit((parsed.scheme, parsed.netloc, path.rstrip("/"), "", "")).rstrip("/")
 
@@ -112,7 +115,15 @@ class CTFdClient:
             return self._csrf_token
         client = await self._ensure_client()
         resp = await client.get(self._request_path("challenges"))
-        m = re.search(r"csrfNonce':\s*\"([A-Fa-f0-9]+)\"", resp.text)
+        m = re.search(
+            r"csrfNonce\s*['\"]?\s*[:=]\s*['\"]([A-Za-z0-9._-]+)",
+            resp.text,
+        )
+        if not m:
+            m = re.search(
+                r"name=['\"](?:csrfNonce|nonce)['\"][^>]*value=['\"]([^'\"]+)",
+                resp.text,
+            )
         if not m:
             raise RuntimeError("Could not find csrfNonce on CTFd challenges page")
         self._csrf_token = m.group(1)
@@ -147,7 +158,7 @@ class CTFdClient:
             self._csrf_token = ""
             headers["CSRF-Token"] = await self._get_csrf()
             resp = await client.post(
-                f"/api/v1{path}",
+                self._request_path(f"api/v1{path}"),
                 json=body,
                 headers=headers,
             )
@@ -156,8 +167,26 @@ class CTFdClient:
 
     async def fetch_challenge_stubs(self) -> list[dict[str, Any]]:
         """Fetch lightweight challenge list (no per-challenge detail fetch)."""
-        data = await self._get("/challenges?per_page=500")
-        stubs = [ch for ch in data.get("data", []) if ch.get("type") != "hidden"]
+        # CTFd deployments commonly cap `per_page` below 500. Walk the
+        # advertised pagination instead of silently missing late challenges.
+        stubs: list[dict[str, Any]] = []
+        page = 1
+        per_page = 500
+        while page <= 100:
+            data = await self._get(f"/challenges?per_page={per_page}&page={page}")
+            batch = [ch for ch in data.get("data", []) if ch.get("type") != "hidden"]
+            stubs.extend(batch)
+            pagination = data.get("meta", {}).get("pagination", {})
+            try:
+                total_pages = int(pagination.get("pages") or 0)
+            except (TypeError, ValueError):
+                total_pages = 0
+            if total_pages:
+                if page >= total_pages:
+                    break
+            elif len(data.get("data", [])) < per_page:
+                break
+            page += 1
         self._challenge_ids.update({ch["name"]: ch["id"] for ch in stubs if ch.get("name") and ch.get("id")})
         return stubs
 
@@ -230,8 +259,12 @@ class CTFdClient:
                 if s.get("challenge", {}).get("name")
             }
         except Exception:
+            # An unavailable solves endpoint is not equivalent to “nothing is
+            # solved”. Propagate the failure so startup cannot enqueue every
+            # already-solved challenge after an auth/network glitch. The poller
+            # catches this during later cycles and preserves its last state.
             logger.warning("Could not fetch solved challenges", exc_info=True)
-            return set()
+            raise
 
     async def pull_challenge(self, challenge: dict[str, Any], output_dir: str) -> str:
         """Download a challenge's distfiles and write metadata.yml.

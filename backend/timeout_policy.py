@@ -234,12 +234,20 @@ async def run_swarm_with_policy(swarm: Any, policy: TimeoutPolicy, poll_interval
                     if callable(record):
                         record("extended", policy=policy.profile, extension_count=extensions, reason="progress snapshot")
                     continue
-                timeout_reason = "stalled_before_extension"
+                timeout_reason = (
+                    "stalled_before_extension"
+                    if extensions == 0
+                    else "stalled_after_extension"
+                )
                 stalled = True
                 break
 
-            timeout_reason = "stalled" if now - last_progress > policy.stall_timeout_s else "deadline"
-            stalled = timeout_reason == "stalled"
+            if now - last_progress > policy.stall_timeout_s:
+                timeout_reason = "stalled_after_extension" if extensions else "stalled"
+                stalled = True
+            else:
+                timeout_reason = "deadline"
+                stalled = False
             break
     finally:
         if not task.done():

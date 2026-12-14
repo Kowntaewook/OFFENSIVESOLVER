@@ -46,7 +46,7 @@ type Challenge = {
   category: string;
   value: number;
   solves: number;
-  status: "queued" | "solving" | "solved" | "blocked" | "fallback_failed" | "timeout" | "open";
+  status: "queued" | "solving" | "solved" | "blocked" | "fallback_failed" | "timeout" | "error" | "no_flag" | "open";
   agents: Record<string, AgentStatus>;
   result?: { flag?: string; submit?: string; status?: string; retry_count?: number; fallback_model?: string | null; message?: string; timeout_reason?: string | null; timeout_profile?: string; writeup_path?: string; writeup_status?: string } | null;
 };
@@ -82,8 +82,8 @@ const englishUi: Record<string, string> = {
   "대시보드": "Dashboard", "대회 현황": "Competition overview", "문제": "Challenges", "문제 목록": "Challenge list",
   "에이전트": "Agents", "에이전트와 풀이 기록": "Agents and solve traces", "연동 설정": "Integrations", "활동 기록": "Activity",
   "계정 및 연동 설정": "Account and integrations", "실행 기록": "Run history", "워크스페이스": "Workspace", "시스템": "System", "대회": "Competition",
-  "감시 중": "Watching", "대기 중": "Queued", "풀이 중": "Solving", "해결": "Solved", "보안 제한": "Safety blocked", "재시도 실패": "Retry failed", "시간 초과": "Timed out", "미해결": "Unsolved", "실행 중": "Running", "중지됨": "Stopped",
-  "오류": "Error", "주의": "Warning", "정보": "Info", "디버그": "Debug", "설정": "Settings", "연결 설정": "Connection settings", "CTFd 연결": "Connect CTFd", "CTFd 연결 안 됨": "CTFd not connected",
+  "감시 중": "Watching", "대기 중": "Queued", "풀이 중": "Solving", "해결": "Solved", "보안 제한": "Safety blocked", "재시도 실패": "Retry failed", "시간 초과": "Timed out", "오류": "Error", "미해결": "Unsolved", "실행 중": "Running", "중지됨": "Stopped",
+  "주의": "Warning", "정보": "Info", "디버그": "Debug", "설정": "Settings", "연결 설정": "Connection settings", "CTFd 연결": "Connect CTFd", "CTFd 연결 안 됨": "CTFd not connected",
   "활성 대회 없음": "No active competition", "로컬 엔진 준비됨": "Local engine ready", "로컬 엔진 오프라인": "Local engine offline", "실시간 감시": "Live watch", "대회 감시 중": "Watching competition", "감시 중지됨": "Watcher stopped",
   "엔진 준비됨": "Engine ready", "엔진 오프라인": "Engine offline", "확인 주기": "Poll interval", "작업자": "Workers", "문제 대기열": "Challenge queue", "전체 문제": "All challenges", "병렬 에이전트": "Parallel agents", "풀이 현황": "Solve status", "실시간": "Live",
   "최초 해결": "First solves", "모델 토큰": "Model tokens", "누적 비용": "Total cost", "승인된 플래그 없음": "No approved flags", "로그 보기": "View log", "활동 기록 없음": "No activity recorded", "에이전트 대기 중": "Agents waiting", "실행 중인 에이전트 없음": "No active agents",
@@ -150,7 +150,7 @@ function initials(spec: string) {
   return model.replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase();
 }
 function statusLabel(status: string) {
-  return ({ watching: "감시 중", queued: "대기 중", solving: "풀이 중", solved: "해결", blocked: "보안 제한", fallback_failed: "재시도 실패", timeout: "시간 초과", open: "미해결", running: "실행 중", stopped: "중지됨" } as Record<string, string>)[status] || status;
+  return ({ watching: "감시 중", queued: "대기 중", solving: "풀이 중", solved: "해결", blocked: "보안 제한", fallback_failed: "재시도 실패", timeout: "시간 초과", error: "오류", no_flag: "미해결", open: "미해결", running: "실행 중", stopped: "중지됨" } as Record<string, string>)[status] || status;
 }
 
 function eventLevelLabel(level: string) {
@@ -419,7 +419,7 @@ export default function Home() {
     `${item.name} ${item.category}`.toLowerCase().includes(query.toLowerCase()),
   );
   const activeChallengeList = current.challenges.filter((item) => item.status === "solving");
-  const queueList = current.challenges.filter((item) => item.status === "queued" || item.status === "timeout" || item.status === "open");
+  const queueList = current.challenges.filter((item) => item.status === "queued" || item.status === "timeout" || item.status === "error" || item.status === "no_flag" || item.status === "open");
   const allAgents = current.challenges.flatMap((challenge) => Object.entries(challenge.agents).map(([model, agent]) => ({ challenge, model, agent })));
   const watcherConfigured = Boolean(config.ctfd_url && (config.has_ctfd_token || config.has_ctfd_login));
   const onWatcherAction = isWatching || watcherConfigured ? toggleWatcher : () => setPage("Providers");
@@ -639,8 +639,8 @@ function CategoryIcon({ category }: { category: string }) {
 
 function StatusPill({ status }: { status: string }) {
   const { t } = useI18n();
-  const style = status === "solving" ? "border-[#623338] bg-[#331f22] text-[#f08c90]" : status === "queued" ? "border-[#4a3c29] bg-[#2b261e] text-[#d7b77c]" : status === "solved" ? "border-[#304838] bg-[#202d24] text-[#97cda3]" : status === "blocked" ? "border-[#653c32] bg-[#35221e] text-[#f0a18d]" : status === "fallback_failed" ? "border-[#55412d] bg-[#30271f] text-[#d7b77c]" : status === "timeout" ? "border-[#623b31] bg-[#33231f] text-[#efaa87]" : "border-[#39363b] bg-[#252327] text-[#a39ea5]";
-  return <span className={`inline-flex h-5 shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[8px] font-bold tracking-[.06em] ${style}`}><span className={`size-1 rounded-full ${status === "solving" ? "bg-[#f05258]" : status === "queued" ? "bg-[#d5a340]" : status === "solved" ? "bg-[#70bf85]" : status === "blocked" ? "bg-[#e48368]" : status === "fallback_failed" ? "bg-[#d7a340]" : status === "timeout" ? "bg-[#ef9b6d]" : "bg-[#858087]"}`} />{t(statusLabel(status))}</span>;
+  const style = status === "solving" ? "border-[#623338] bg-[#331f22] text-[#f08c90]" : status === "queued" ? "border-[#4a3c29] bg-[#2b261e] text-[#d7b77c]" : status === "solved" ? "border-[#304838] bg-[#202d24] text-[#97cda3]" : status === "blocked" ? "border-[#653c32] bg-[#35221e] text-[#f0a18d]" : status === "fallback_failed" ? "border-[#55412d] bg-[#30271f] text-[#d7b77c]" : status === "timeout" ? "border-[#623b31] bg-[#33231f] text-[#efaa87]" : status === "error" ? "border-[#653238] bg-[#321f22] text-[#f08c90]" : "border-[#39363b] bg-[#252327] text-[#a39ea5]";
+  return <span className={`inline-flex h-5 shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[8px] font-bold tracking-[.06em] ${style}`}><span className={`size-1 rounded-full ${status === "solving" ? "bg-[#f05258]" : status === "queued" ? "bg-[#d5a340]" : status === "solved" ? "bg-[#70bf85]" : status === "blocked" ? "bg-[#e48368]" : status === "fallback_failed" ? "bg-[#d7a340]" : status === "timeout" ? "bg-[#ef9b6d]" : status === "error" ? "bg-[#f05258]" : "bg-[#858087]"}`} />{t(statusLabel(status))}</span>;
 }
 
 function WorkerCard({ challenge }: { challenge: Challenge }) {

@@ -5,10 +5,43 @@ import io
 from pathlib import Path
 import zipfile
 
+import pytest
 import backend.sandbox_selection as sandbox_selection
 from backend.tool_policy import allowed_tool_names, is_interactive_tcp
-from backend.tools.core import do_tcp_batch_exchange
+from backend.tools.core import do_archive_inspect, do_tcp_batch_exchange
 from backend.sandbox_selection import select_sandbox_image
+
+
+def test_protected_cleanup_refuses_running_solver_container(monkeypatch) -> None:
+    pytest.importorskip("aiodocker")
+    import backend.sandbox as sandbox_runtime
+
+    class Container:
+        id = "live-container"
+
+        async def show(self):
+            return {"Name": "/live-container", "State": {"Running": True}}
+
+        async def delete(self, force=False):
+            raise AssertionError("a live container must never be deleted")
+
+    class Containers:
+        async def list(self, **_kwargs):
+            return [Container()]
+
+    class Docker:
+        containers = Containers()
+
+        async def close(self):
+            return None
+
+    monkeypatch.setattr(sandbox_runtime.aiodocker, "Docker", lambda: Docker())
+
+    async def scenario() -> None:
+        with pytest.raises(RuntimeError, match="Refusing batch cleanup"):
+            await sandbox_runtime.cleanup_orphan_containers(protect_running=True)
+
+    asyncio.run(scenario())
 
 
 def test_interactive_tcp_policy_requires_metadata_evidence() -> None:
@@ -31,6 +64,36 @@ def test_interactive_tcp_policy_requires_metadata_evidence() -> None:
     assert "tcp_exchange" in stateless
     assert "tcp_batch_exchange" in stateless
     assert "tcp_open" not in stateless
+
+
+def test_archive_inspect_is_bounded_and_path_scoped() -> None:
+    class Sandbox:
+        def __init__(self):
+            self.commands: list[tuple[str, int]] = []
+
+        async def exec(self, command: str, timeout_s: int = 60):
+            self.commands.append((command, timeout_s))
+            return type("Result", (), {"stdout": "Zip archive data", "stderr": "", "exit_code": 0})()
+
+    async def scenario() -> None:
+        sandbox = Sandbox()
+        result = await do_archive_inspect(sandbox, "/challenge/distfiles/evidence.zip")
+        assert "Archive metadata only" in result
+        assert "zipinfo" in sandbox.commands[0][0]
+        assert sandbox.commands[0][1] == 15
+        blocked = await do_archive_inspect(sandbox, "/etc/passwd")
+        assert "inspection blocked" in blocked
+
+    asyncio.run(scenario())
+
+
+def test_bash_solver_gets_archive_commands_not_named_tool() -> None:
+    from backend.prompts import ChallengeMeta, build_prompt
+
+    meta = ChallengeMeta(name="archive", category="Forensics", description="")
+    prompt = build_prompt(meta, ["evidence.zip"], has_named_tools=False)
+    assert "archive_inspect" not in prompt
+    assert "zipinfo -l" in prompt
 
 
 def test_tcp_batch_exchange_is_bounded_and_preserves_order() -> None:

@@ -208,6 +208,45 @@ def test_activity_only_does_not_earn_extension() -> None:
     asyncio.run(scenario())
 
 
+def test_timeout_reason_distinguishes_stall_after_extension() -> None:
+    class FakeSwarm:
+        class Challenge:
+            name = "extended-stall"
+
+        meta = Challenge()
+
+        def __init__(self) -> None:
+            self.progress = 0
+            self.killed = False
+            self.events: list[tuple[str, dict]] = []
+
+        def progress_snapshot(self):
+            return {"progress_seq": self.progress, "confirmed": False}
+
+        async def run(self):
+            await asyncio.sleep(0.025)
+            self.progress = 1
+            await asyncio.sleep(0.2)
+            return "done"
+
+        def kill(self):
+            self.killed = True
+
+        def record_timeout_event(self, event_type: str, **details):
+            self.events.append((event_type, details))
+
+    async def scenario() -> None:
+        swarm = FakeSwarm()
+        policy = TimeoutPolicy("hard", 0.04, 0.10, 0.03, 0.01, 1, True, "test")
+        outcome = await run_swarm_with_policy(swarm, policy, poll_interval_s=0.005)
+        assert outcome.timed_out is True
+        assert outcome.extension_count == 1
+        assert outcome.timeout_reason == "stalled_after_extension"
+        assert swarm.killed is True
+
+    asyncio.run(scenario())
+
+
 def test_early_checkpoint_is_observational(monkeypatch) -> None:
     import backend.timeout_policy as timeout_policy
 

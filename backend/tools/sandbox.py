@@ -5,6 +5,7 @@ from pydantic_ai import RunContext
 from backend.deps import SolverDeps
 from backend.tools.core import (
     do_bash,
+    do_archive_inspect,
     do_check_findings,
     do_list_files,
     do_read_file,
@@ -41,6 +42,11 @@ async def write_file(ctx: RunContext[SolverDeps], path: str, content: str) -> st
 async def list_files(ctx: RunContext[SolverDeps], path: str = "/challenge/distfiles") -> str:
     """List files in a directory inside the container."""
     return await do_list_files(ctx.deps.sandbox, path)
+
+
+async def archive_inspect(ctx: RunContext[SolverDeps], path: str) -> str:
+    """Read bounded archive metadata without extracting files."""
+    return await do_archive_inspect(ctx.deps.sandbox, path)
 
 
 async def check_findings(ctx: RunContext[SolverDeps]) -> str:

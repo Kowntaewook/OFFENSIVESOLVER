@@ -32,6 +32,7 @@ from backend.sandbox import DockerSandbox
 from backend.solver_base import CANCELLED, CORRECT_MARKERS, ERROR, FLAG_FOUND, GAVE_UP, QUOTA_ERROR, SolverResult
 from backend.tools.core import ScopedTCPClient, ScopedWebClient
 from backend.tools.core import (
+    do_archive_inspect,
     do_bash,
     do_list_files,
     do_read_file,
@@ -111,6 +112,11 @@ SANDBOX_TOOLS = [
         "name": "list_files",
         "description": "List files in a directory in the sandbox.",
         "inputSchema": {"type": "object", "properties": {"path": {"type": "string", "default": "/challenge/distfiles"}}},
+    },
+    {
+        "name": "archive_inspect",
+        "description": "Inspect bounded archive metadata without extracting any member.",
+        "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
     },
     {
         "name": "submit_flag",
@@ -699,6 +705,8 @@ class CodexSolver:
             return await do_write_file(self.sandbox, args.get("path", ""), args.get("content", ""))
         elif name == "list_files":
             return await do_list_files(self.sandbox, args.get("path", "/challenge/distfiles"))
+        elif name == "archive_inspect":
+            return await do_archive_inspect(self.sandbox, args.get("path", ""))
         elif name == "submit_flag":
             flag = args.get("flag", "")
             if self.no_submit:

@@ -182,6 +182,23 @@ async def do_spawn_swarm(deps: CoordinatorDeps, challenge_name: str) -> str:
                     challenge_name,
                     ", ".join(refused_models),
                 )
+            else:
+                # Keep a durable outcome for a normal no-flag/error finish.
+                # Without this branch the UI shows the challenge as simply
+                # open and a later operator cannot distinguish a clean GAVE_UP
+                # from a tool/model crash.
+                status = "error" if swarm.solver_errors or result is None else "no_flag"
+                deps.results[challenge_name] = {
+                    "status": status,
+                    "solver_statuses": dict(swarm.solver_statuses),
+                    "solver_errors": dict(swarm.solver_errors),
+                    **timeout_summary,
+                }
+                logger.warning(
+                    "Challenge %s finished without an approved flag (%s)",
+                    challenge_name,
+                    status,
+                )
 
         task = asyncio.create_task(_run_and_cleanup(), name=f"swarm-{challenge_name}")
         deps.swarm_tasks[challenge_name] = task

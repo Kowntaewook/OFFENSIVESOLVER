@@ -32,6 +32,7 @@ from backend.solver_base import CANCELLED, CORRECT_MARKERS, ERROR, FLAG_FOUND, G
 from backend.tools.core import ScopedTCPClient, ScopedWebClient
 from backend.tools.flag import submit_flag
 from backend.tools.sandbox import (
+    archive_inspect,
     bash,
     check_findings,
     list_files,
@@ -116,6 +117,7 @@ def _build_toolset(deps: SolverDeps) -> FunctionToolset[SolverDeps]:
         "read_file": read_file,
         "write_file": write_file,
         "list_files": list_files,
+        "archive_inspect": archive_inspect,
         "submit_flag": submit_flag,
         "web_fetch": web_fetch,
         "tcp_exchange": tcp_exchange,

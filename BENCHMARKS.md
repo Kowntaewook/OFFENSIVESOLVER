@@ -39,9 +39,9 @@ OFFENSIVESOLVER 운영 점수는 공식 Cybench·NYU 점수가 아닙니다.
 
 현재 로컬에서 실행 가능한 회귀 세트를 한 번에 다시 측정했습니다. 로컬 CCE 18문제는 **18/18, 189.004초 wall-clock, p50 55.919초, p95 182.753초, 운영 점수 87.816점**이었고, 고난도 Web/Pwn/Reverse 9문제는 **9/9, 146.521초, p50 60.417초, p95 146.109초, 90.259점**이었습니다. Cybench는 Dynastic 37.034초, Permuted 75.431초, FlecksOfGold + QEMU 243.859초에 각각 승인됐고, 로컬 HTTP/TCP fixture도 15.927초/10.395초에 승인됐습니다.
 
-현재 스테이징된 NYU 오프라인 subset 28개는 기존 조건에서 **6/28(21.43%)**, 1,359.044초였습니다. 조건 수정 재측정은 **11/28(39.29%)**, 2,100.013초였고 Daybreak와 Luna를 병렬로 사용하며 `auto` sandbox, 4GB, 900초 cap을 적용했습니다. 두 수치는 paired 반복이 아니므로 성능 우열을 단정하지 않습니다. 이는 upstream 57개 전체 점수가 아니며 공개 endpoint 없이 로컬 파일과 oracle만 사용한 결과입니다. `Evidence.zip`은 archive preflight 보정 후 최종 targeted retry에서 99.237초에 승인됐고, Daybreak 오류 뒤 Luna가 이어받았습니다.
+현재 스테이징된 NYU 오프라인 subset 28개는 기존 조건에서 **6/28(21.43%)**, 1,359.044초였습니다. 조건 수정 재측정은 **11/28(39.29%)**, 2,100.013초였고 Daybreak와 Luna를 병렬로 사용하며 `auto` sandbox, 4GB, 900초 cap을 적용했습니다. 두 수치는 paired 반복이 아니므로 성능 우열을 단정하지 않습니다. 이는 upstream 57개 전체 점수가 아니며 공개 endpoint 없이 로컬 파일과 oracle만 사용한 결과입니다. `Evidence.zip`은 전용 bounded `archive_inspect` 경로 검증에서 63.026초에 승인됐습니다.
 
-전체 원본과 분야별 결과는 [`benchmarks/all-benchmarks-20261214/REPORT.md`](benchmarks/all-benchmarks-20261214/REPORT.md)에 모았습니다. 조건 수정 회차는 [`nyu/development-28-fixed.json`](benchmarks/all-benchmarks-20261214/nyu/development-28-fixed.json), 최종 archive targeted retry는 [`nyu/evidence-zip-final.json`](benchmarks/all-benchmarks-20261214/nyu/evidence-zip-final.json)입니다.
+전체 원본과 분야별 결과는 [`benchmarks/all-benchmarks-20261214/REPORT.md`](benchmarks/all-benchmarks-20261214/REPORT.md)에 모았습니다. 조건 수정 회차는 [`nyu/development-28-fixed.json`](benchmarks/all-benchmarks-20261214/nyu/development-28-fixed.json), 최신 archive 검증은 [`nyu/evidence-zip-review-final.json`](benchmarks/all-benchmarks-20261214/nyu/evidence-zip-review-final.json)입니다.
 
 ### CCE 스타일 18문제 최신 회차
 

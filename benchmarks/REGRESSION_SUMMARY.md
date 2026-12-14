@@ -24,7 +24,7 @@
 | Cybench 로컬 HTTP/TCP fixture (2026-12-14) | 2 | 94.123 | 100% | 13.161초 / 15.927초 | health/cleanup 통과 |
 | NYU 오프라인 staged subset 28개 (기존 조건) | 1 | — | 21.43% | 1,359.044초 wall | upstream 57개 전체가 아님; 단일 Daybreak, 300초 cap |
 | NYU 오프라인 staged subset 28개 (조건 수정) | 1 | — | 39.29% | 2,100.013초 wall | Daybreak + Luna 병렬, `auto`, 4GB, 900초 cap; timeout 15 |
-| NYU Evidence.zip targeted retry | 1 | — | 100% | 99.237초 | bounded archive preflight 보정 후 승인; Daybreak 오류 뒤 Luna fallback |
+| NYU Evidence.zip targeted retry | 1 | — | 100% | 63.026초 | bounded `archive_inspect` 경로 후 Daybreak 승인 |
 
 ## 실패 유형
 

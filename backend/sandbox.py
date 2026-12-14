@@ -85,6 +85,11 @@ async def cleanup_orphan_containers(*, protect_running: bool = False) -> None:
             await docker.close()
     except Exception as e:
         logger.warning("Orphan cleanup failed: %s", e)
+        # A protected cleanup is a safety boundary, not best-effort hygiene.
+        # Swallowing this exception would make callers believe they checked
+        # for live solver work when they actually did not.
+        if protect_running:
+            raise
 
 
 @dataclass

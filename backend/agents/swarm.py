@@ -375,7 +375,7 @@ class ChallengeSwarm:
                 break
 
             if result.status in (GAVE_UP, ERROR):
-                self._timeout_events.append({"type": "progress", "kind": result.status, "model": model_spec})
+                self._timeout_events.append({"type": "solver_result", "kind": result.status, "model": model_spec})
                 if result.step_count == 0 and result.cost_usd == 0:
                     logger.warning(
                         f"[{self.meta.name}/{model_spec}] Broken (0 steps, $0) — not bumping"

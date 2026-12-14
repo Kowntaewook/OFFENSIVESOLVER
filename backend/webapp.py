@@ -468,6 +468,8 @@ class Runtime:
                     else "queued" if name in self.pending
                     else "solving" if task and not task.done()
                     else "timeout" if result.get("status") == "timeout"
+                    else "error" if result.get("status") == "error"
+                    else "no_flag" if result.get("status") == "no_flag"
                     else "blocked" if result.get("status") == "cyber_safety_refused"
                     else "fallback_failed" if result.get("status") == "fallback_failed"
                     else "open"

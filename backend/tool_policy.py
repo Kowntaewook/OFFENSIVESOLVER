@@ -16,6 +16,7 @@ COMMON_TOOL_NAMES = {
     "read_file",
     "write_file",
     "list_files",
+    "archive_inspect",
     "submit_flag",
     "notify_coordinator",
 }

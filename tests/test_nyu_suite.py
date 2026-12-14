@@ -4,7 +4,9 @@ import json
 import asyncio
 from pathlib import Path
 
-from benchmarks.nyu_suite import discover_tasks
+import pytest
+
+from benchmarks.nyu_suite import discover_tasks, run_suite
 from benchmarks.nyu_adapter import run_once
 
 
@@ -100,3 +102,33 @@ def test_nyu_rev_category_is_normalized_for_specialized_prompts(tmp_path: Path) 
     prompt = build_prompt(meta, str(challenge))
     assert meta.category == "Reverse"
     assert "Work bottom-up from high-value clues" in prompt
+
+
+def test_nyu_batch_counts_task_exceptions_as_errors(monkeypatch, tmp_path: Path) -> None:
+    pytest.importorskip("aiodocker")
+    import backend.sandbox
+    import benchmarks.nyu_suite as suite
+
+    good = tmp_path / "good"
+    broken = tmp_path / "broken"
+    good.mkdir()
+    broken.mkdir()
+
+    async def no_cleanup(*, protect_running: bool = False) -> None:
+        assert protect_running is True
+
+    async def fake_run_once(task_dir, *_args, **_kwargs):
+        if task_dir.name == "broken":
+            raise RuntimeError("fixture crashed")
+        return {"accepted": True, "run_status": "accepted", "timed_out": False}
+
+    monkeypatch.setattr(backend.sandbox, "cleanup_orphan_containers", no_cleanup)
+    monkeypatch.setattr(suite, "run_once", fake_run_once)
+
+    report = asyncio.run(run_suite([good, broken], ["codex/gpt-6-luna"], 900, 2))
+    assert report["accepted_count"] == 1
+    assert report["eligible_count"] == 2
+    assert report["error_count"] == 1
+    assert report["solve_rate"] == 0.5
+    broken_report = next(item for item in report["tasks"] if item["task"] == "broken")
+    assert broken_report["run_status"] == "error"
