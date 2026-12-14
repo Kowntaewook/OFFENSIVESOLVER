@@ -82,6 +82,7 @@ async def run_suite(
                     "task": task_dir.name,
                     "task_dir": str(task_dir),
                     "accepted": False,
+                    "run_status": "error",
                     "batch_status": "error",
                     "error": str(exc),
                 }
