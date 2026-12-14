@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
 # Type for the deduped submit callback: (flag) -> (display, is_confirmed)
 SubmitFn = Callable[[str], Coroutine[Any, Any, tuple[str, bool]]]
+EvidenceFn = Callable[[str, str], None]
 
 
 @dataclass
@@ -37,6 +38,9 @@ class SolverDeps:
     no_submit: bool = False
     cancel_event: asyncio.Event | None = None
     notify_coordinator: Callable[[str], Coroutine[Any, Any, None]] | None = None
+    # Novel, substantive evidence only; tool activity and heartbeats do not
+    # use this callback for timeout extension.
+    record_evidence: EvidenceFn | None = None
 
 
 @dataclass

@@ -74,6 +74,8 @@ The UI controls the provider and the evidence sent to it. Credentials and provid
 - [Benchmarks and regression evaluation](BENCHMARKS.en.md): CCE-style, high-difficulty Web/Pwn/Reverse, and Cybench measurements with limitations
 - [Architecture and operating design](DESIGN.en.md): queueing, timeout, sandbox selection, service fixtures, traces, and writeup boundaries
 
+The repository also includes a guarded [`ctf-archives` staging adapter](benchmarks/ctf_archives_adapter.py). It keeps upstream secret/placeholder flag files out of solver workspaces and excludes redacted oracles from scored results; use it for source and staging preflight rather than claiming an upstream solve rate.
+
 The latest local CCE-style 18-challenge run achieved 18/18 approvals in 294.236 seconds wall-clock, with a 163.078-second p95. Conditions and exploratory single-run Web/Pwn results are separated in the benchmark document.
 
 ## Development validation

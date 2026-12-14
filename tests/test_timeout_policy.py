@@ -175,6 +175,46 @@ def test_runner_extends_only_when_progress_is_observed() -> None:
     asyncio.run(scenario())
 
 
+def test_runner_requires_diverse_evidence_when_swarm_exposes_quality_gate() -> None:
+    class EvidenceSwarm:
+        class Challenge:
+            name = "evidence-gated"
+
+        meta = Challenge()
+
+        def __init__(self) -> None:
+            self.progress = 0
+            self.killed = False
+            self.eligible = False
+
+        def progress_snapshot(self):
+            return {"progress_seq": self.progress, "confirmed": False}
+
+        def progress_eligible_for_extension(self):
+            return self.eligible
+
+        async def run(self):
+            await asyncio.sleep(0.04)
+            self.progress = 1
+            await asyncio.sleep(0.16)
+            return "done"
+
+        def kill(self):
+            self.killed = True
+
+        def record_timeout_event(self, event_type: str, **details):
+            return None
+
+    async def scenario() -> None:
+        policy = TimeoutPolicy("hard", 0.08, 0.30, 0.12, 0.20, 1, True, "test")
+        swarm = EvidenceSwarm()
+        outcome = await run_swarm_with_policy(swarm, policy, poll_interval_s=0.01)
+        assert outcome.extension_count == 0
+        assert outcome.timed_out is True
+
+    asyncio.run(scenario())
+
+
 def test_solver_bump_cooldown_uses_bounded_settings() -> None:
     from backend.config import solver_bump_cooldown
 

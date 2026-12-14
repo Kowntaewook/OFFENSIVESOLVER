@@ -17,6 +17,7 @@ from pydantic_ai.toolsets.wrapper import WrapperToolset
 from backend.cost_tracker import CostTracker
 from backend.ctfd import CTFdClient
 from backend.deps import SolverDeps
+from backend.evidence import evidence_digest, meaningful_tool_result
 from backend.loop_detect import LOOP_WARNING_MESSAGE, LoopDetector
 from backend.models import (
     model_id_from_spec,
@@ -91,6 +92,19 @@ class TracingToolset(WrapperToolset[SolverDeps]):
 
         result_str = str(result) if result is not None else ""
         self.tracer.tool_result(name, result_str, step)
+
+        # A novel substantive result keeps long analysis alive. Repeated
+        # probes, listings, notifications, and empty/error responses remain
+        # activity-only so a loop cannot buy unbounded wall-clock time.
+        if ctx.deps.record_evidence and meaningful_tool_result(name, result):
+            if name == "write_file":
+                stable = evidence_digest(
+                    "workspace_artifact",
+                    f"{tool_args.get('path', '')}\0{tool_args.get('content', '')}",
+                )
+                ctx.deps.record_evidence("workspace_artifact", stable)
+            elif name != "submit_flag":
+                ctx.deps.record_evidence(f"tool:{name}", evidence_digest(name, result_str))
 
         # Inject loop warning alongside result on "warn" level
         if loop_status == "warn":

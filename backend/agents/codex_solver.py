@@ -24,6 +24,7 @@ from typing import Any
 
 from backend.cost_tracker import CostTracker
 from backend.ctfd import CTFdClient
+from backend.evidence import evidence_digest, meaningful_tool_result
 from backend.loop_detect import LoopDetector
 from backend.models import model_id_from_spec, supports_vision
 from backend.output_types import solver_output_json_schema
@@ -197,6 +198,7 @@ class CodexSolver:
         submit_fn=None,
         message_bus=None,
         notify_coordinator=None,
+        record_evidence=None,
     ) -> None:
         self.model_spec = model_spec
         self.model_id = model_id_from_spec(model_spec)
@@ -204,6 +206,7 @@ class CodexSolver:
         self.meta = meta
         self.message_bus = message_bus
         self.notify_coordinator = notify_coordinator
+        self.record_evidence = record_evidence
         self.ctfd = ctfd
         self.cost_tracker = cost_tracker
         self.settings = settings
@@ -634,6 +637,18 @@ class CodexSolver:
             if loop_status == "warn" and isinstance(result, str):
                 from backend.loop_detect import LOOP_WARNING_MESSAGE
                 result = f"{result}\n\n{LOOP_WARNING_MESSAGE}"
+
+        # Count novel, substantive evidence rather than raw tool-step
+        # activity. The swarm deduplicates these digests and bounds the state.
+        if self.record_evidence and meaningful_tool_result(tool_name, result):
+            if tool_name == "write_file":
+                stable = evidence_digest(
+                    "workspace_artifact",
+                    f"{args.get('path', '')}\0{args.get('content', '')}",
+                )
+                self.record_evidence("workspace_artifact", stable)
+            elif tool_name != "submit_flag":
+                self.record_evidence(f"tool:{tool_name}", evidence_digest(tool_name, result))
 
         # Build content items — handle image tuples from view_image
         if isinstance(result, tuple):

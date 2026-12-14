@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import time
 from dataclasses import dataclass, field
@@ -11,6 +12,7 @@ from typing import TYPE_CHECKING
 from backend.agents.solver import Solver
 from backend.cost_tracker import CostTracker
 from backend.ctfd import CTFdClient
+from backend.evidence import EvidenceLedger
 from backend.message_bus import ChallengeMessageBus
 from backend.models import DEFAULT_MODELS, model_id_from_spec, provider_from_spec
 from backend.prompts import ChallengeMeta
@@ -84,6 +86,8 @@ class ChallengeSwarm:
     _progress_kind: str = field(default="created", init=False, repr=False)
     _last_progress_at: float = field(default_factory=time.monotonic, init=False, repr=False)
     _last_monitor_heartbeat_at: float = field(default_factory=time.monotonic, init=False, repr=False)
+    _evidence: EvidenceLedger = field(default_factory=EvidenceLedger, init=False, repr=False)
+    _evidence_kinds: set[str] = field(default_factory=set, init=False, repr=False)
 
     def _create_solver(self, model_spec: str):
         """Create the right solver type based on provider.
@@ -96,6 +100,7 @@ class ChallengeSwarm:
 
         def _submit_fn(flag): return self.try_submit_flag(flag, model_spec)
         _notify = self._make_notify_fn(model_spec)
+        _evidence = lambda kind, stable_id: self.record_evidence(kind, stable_id, model_spec)
 
         if provider == "claude-sdk":
             from backend.agents.claude_solver import ClaudeSolver
@@ -111,6 +116,7 @@ class ChallengeSwarm:
                 submit_fn=_submit_fn,
                 message_bus=self.message_bus,
                 notify_coordinator=_notify,
+                record_evidence=_evidence,
             )
 
         if provider == "codex":
@@ -127,6 +133,7 @@ class ChallengeSwarm:
                 submit_fn=_submit_fn,
                 message_bus=self.message_bus,
                 notify_coordinator=_notify,
+                record_evidence=_evidence,
             )
 
         return self._create_pydantic_solver(model_spec)
@@ -147,6 +154,8 @@ class ChallengeSwarm:
             "progress_seq": self._progress_seq,
             "findings": tuple(sorted(self.findings)),
             "confirmed": bool(self.confirmed_flag),
+            "evidence_count": len(self._evidence),
+            "evidence_kinds": tuple(sorted(self._evidence_kinds)),
         }
 
     def activity_snapshot(self) -> dict[str, object]:
@@ -182,6 +191,43 @@ class ChallengeSwarm:
         self._last_progress_at = time.monotonic()
         self._timeout_events.append({"type": "progress", "kind": kind, "model": model_spec})
 
+    def record_evidence(self, kind: str, stable_id: str, model_spec: str = "") -> bool:
+        """Record one novel evidence item and earn a progress tick.
+
+        Only opaque digests are retained in timeout events. The bounded FIFO
+        prevents a long-running swarm from growing evidence state without limit.
+        """
+        if not kind or not stable_id:
+            return False
+        key = f"{kind}:{stable_id}"
+        if not self._evidence.add(kind, stable_id):
+            return False
+        self._evidence_kinds.add(kind)
+        opaque_id = hashlib.sha256(key.encode("utf-8", errors="replace")).hexdigest()[:16]
+        self.mark_progress(f"evidence:{kind}", model_spec)
+        self._timeout_events.append({
+            "type": "evidence",
+            "kind": kind,
+            "digest": opaque_id,
+            "model": model_spec,
+        })
+        return True
+
+    def progress_eligible_for_extension(self) -> bool:
+        """Require enough diverse evidence before a tool-only extension.
+
+        A final finding/confirmed flag is already a strong signal.  Otherwise
+        require at least three novel evidence items spanning two tool families
+        (or a workspace artifact plus a tool result).  This keeps one noisy
+        probe from buying the full long-task budget while still allowing a
+        genuinely active analysis to continue automatically.
+        """
+        if self.confirmed_flag or self._progress_kind in {"solver_finding", "flag_found"}:
+            return True
+        tool_kinds = {kind for kind in self._evidence_kinds if kind.startswith("tool:")}
+        strong_kinds = tool_kinds | ({"workspace_artifact"} if "workspace_artifact" in self._evidence_kinds else set())
+        return len(self._evidence) >= 3 and len(strong_kinds) >= 2
+
     def record_monitor_heartbeat(self) -> None:
         """Record monitor liveness without treating it as solver progress."""
         self._last_monitor_heartbeat_at = time.monotonic()
@@ -208,6 +254,7 @@ class ChallengeSwarm:
         solver.deps.no_submit = self.no_submit
         solver.deps.submit_fn = lambda flag: self.try_submit_flag(flag, model_spec)
         solver.deps.notify_coordinator = self._make_notify_fn(model_spec)
+        solver.deps.record_evidence = lambda kind, stable_id: self.record_evidence(kind, stable_id, model_spec)
         return solver
 
     def _gather_sibling_insights(self, exclude_model: str) -> str:
@@ -257,6 +304,11 @@ class ChallengeSwarm:
             from backend.tools.core import do_submit_flag
             display, is_confirmed = await do_submit_flag(self.ctfd, self.meta.name, flag)
             if is_confirmed:
+                self.record_evidence(
+                    "submission_confirmed",
+                    hashlib.sha256(normalized.encode("utf-8", errors="replace")).hexdigest(),
+                    model_spec,
+                )
                 self.confirmed_flag = normalized
                 self.confirmation_message = display
             else:

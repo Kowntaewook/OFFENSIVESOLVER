@@ -226,7 +226,11 @@ async def run_swarm_with_policy(swarm: Any, policy: TimeoutPolicy, poll_interval
                 continue
 
             if extensions < policy.max_extensions and now < hard_deadline:
-                if progress_since_checkpoint and now - last_progress <= policy.stall_timeout_s:
+                eligible = True
+                quality = getattr(swarm, "progress_eligible_for_extension", None)
+                if callable(quality):
+                    eligible = bool(quality())
+                if progress_since_checkpoint and eligible and now - last_progress <= policy.stall_timeout_s:
                     extensions += 1
                     checkpoint = min(hard_deadline, checkpoint + policy.extension_s)
                     progress_since_checkpoint = False

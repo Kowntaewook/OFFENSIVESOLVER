@@ -1,0 +1,12 @@
+{
+  "source": "https://github.com/sajjadium/ctf-archives/tree/main/ctfs",
+  "notes": "Reviewed file-only entries. Secret flag files are used only by the local oracle and are never staged.",
+  "entries": [
+    {"path": "Dragon/2020/crypto/BitFlip1", "difficulty": 3},
+    {"path": "IrisCTF/2024/crypto/Beach_Party_Crypto", "difficulty": 4},
+    {"path": "DeadSec/2023/rev/OP", "difficulty": 3},
+    {"path": "TCP1P/2023/rev/ELF_Cracker", "difficulty": 4},
+    {"path": "1337UP/2023/pwn/Hidden", "difficulty": 4},
+    {"path": "0CTF/2023/pwn/Everything_is_Permitted", "difficulty": 5}
+  ]
+}

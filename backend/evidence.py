@@ -1,0 +1,69 @@
+"""Non-sensitive helpers for progress evidence used by timeout policy."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from collections import deque
+from typing import Any
+
+_NO_PROGRESS_MARKERS = (
+    "(no output)",
+    "no response before timeout",
+    "no useful disclosure",
+    "no disclosure",
+    "remote service closed the connection",
+    "format rejected",
+    "unknown tool",
+    "loop detected",
+    "cancelled",
+    "error ",
+    "error:",
+    "[exit ",
+    "not found",
+    "blocked:",
+)
+_IGNORED_TOOLS = {"list_files", "notify_coordinator", "tcp_close"}
+
+
+class EvidenceLedger:
+    """Bounded deduplication ledger shared by a challenge swarm."""
+
+    def __init__(self, max_entries: int = 4096) -> None:
+        self.max_entries = max(1, int(max_entries))
+        self._ids: set[str] = set()
+        self._order: deque[str] = deque()
+
+    def add(self, kind: str, stable_id: str) -> bool:
+        if not kind or not stable_id:
+            return False
+        key = f"{kind}:{stable_id}"
+        if key in self._ids:
+            return False
+        if len(self._order) >= self.max_entries:
+            self._ids.discard(self._order.popleft())
+        self._ids.add(key)
+        self._order.append(key)
+        return True
+
+    def __len__(self) -> int:
+        return len(self._ids)
+
+
+def evidence_digest(kind: str, value: Any) -> str:
+    """Return a stable opaque digest suitable for deduplication."""
+    raw = value if isinstance(value, bytes) else str(value).encode("utf-8", errors="replace")
+    return hashlib.sha256(kind.encode("utf-8") + b"\0" + raw).hexdigest()
+
+
+def meaningful_tool_result(tool_name: str, value: Any) -> bool:
+    """Reject heartbeats, empty probes and loop errors as timeout evidence."""
+    if tool_name.casefold() in _IGNORED_TOOLS:
+        return False
+    if isinstance(value, tuple):
+        return bool(value and value[0])
+    text = str(value or "").strip()
+    if len(text) < 3:
+        return False
+    lowered = re.sub(r"\s+", " ", text).casefold()
+    return not any(marker in lowered for marker in _NO_PROGRESS_MARKERS)

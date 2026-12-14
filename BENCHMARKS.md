@@ -100,6 +100,24 @@ Reverse만 특별 취급하지 않고 Web·Pwn·Crypto·Forensics·Misc에도 �
 - progress snapshot 없이 도구 호출만 반복하면 연장하지 않고 stall로 종료합니다.
 - 장기 문제는 별도 long lane으로 분리해 새 문제의 시작을 막지 않습니다.
 
+### ctf-archives 소스 확장
+
+공개 [ctf-archives `ctfs/` 저장소](https://github.com/sajjadium/ctf-archives/tree/main/ctfs)를 그대로 실전 점수로 섞지 않고, 검토한 파일 기반 항목을 기존 NYU 로컬 어댑터 형식으로 변환하는 [`ctf_archives_adapter.py`](benchmarks/ctf_archives_adapter.py)를 추가했습니다. 기본 목록은 [`manifests/ctf_archives.json`](benchmarks/manifests/ctf_archives.json)에서 분야·난이도별로 관리합니다.
+
+아카이브의 `flag` 파일은 대부분 `fake`, `dummy`, `test`, `redacted` placeholder이거나 암호화된 서버 비밀입니다. 어댑터는 이런 oracle을 자동으로 **비점수 대상**으로 분류하고, secret 파일을 solver workspace에 복사하지 않습니다. 따라서 이 세트는 현재 **소스·스테이징 안전성 검증용**이며, 승인율/점수에는 포함하지 않습니다. 실제 점수화하려면 운영자가 검증한 로컬 oracle을 별도로 제공해야 합니다.
+
+로컬 checkout을 준비한 뒤 다음으로 stage preflight를 실행할 수 있습니다.
+
+```sh
+git clone --filter=blob:none https://github.com/sajjadium/ctf-archives.git /tmp/ctf-archives
+PYTHONPATH=. python benchmarks/ctf_archives_adapter.py \
+  --repo /tmp/ctf-archives --stage-only
+```
+
+`--allow-redacted-oracle`는 파이프라인 smoke 전용 옵션입니다. 이 옵션의 결과는 실제 문제 해결 성능이나 CTFd 승인율로 해석하지 않습니다.
+
+2026-12-14 smoke에서는 `Dragon/2020/crypto/BitFlip1`을 120초 cap으로 실행했습니다. 승인 0/1, 121.3초 timeout이었지만 Luna 경로에서 tool/workspace evidence 7개가 자동 기록되었고 Daybreak 거절→Luna 전환도 확인했습니다. 이 결과는 [`benchmarks/ctf-archives-smoke-20261214/REPORT.md`](benchmarks/ctf-archives-smoke-20261214/REPORT.md)에서 확인할 수 있으며, 성능 점수에는 포함하지 않습니다.
+
 ## 범위와 한계
 
 NYU CTF Bench development dataset은 현재 upstream 57개이며, 저장소에는 오프라인 파일 기반 subset과 adapter가 있습니다. Cybench 서비스형 Web/Pwn은 외부 서버에 연결하지 않고, 로컬 loopback fixture와 health/cleanup 검증 뒤에만 측정합니다. 따라서 현재 Web/Pwn 6문제 표는 CCE급 합성 fixture의 결과입니다.

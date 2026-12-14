@@ -25,6 +25,7 @@ from claude_agent_sdk import (
 
 from backend.cost_tracker import CostTracker
 from backend.ctfd import CTFdClient
+from backend.evidence import evidence_digest, meaningful_tool_result
 from backend.loop_detect import LoopDetector
 from backend.models import model_id_from_spec
 from backend.output_types import solver_output_json_schema
@@ -53,6 +54,7 @@ class ClaudeSolver:
         submit_fn=None,
         message_bus=None,
         notify_coordinator=None,
+        record_evidence=None,
     ) -> None:
         self.model_spec = model_spec
         self.model_id = model_id_from_spec(model_spec)
@@ -66,6 +68,7 @@ class ClaudeSolver:
         self.submit_fn = submit_fn
         self.message_bus = message_bus
         self.notify_coordinator = notify_coordinator
+        self.record_evidence = record_evidence
         self.web_session = ScopedWebClient(meta.connection_info)
         self.tcp_session = ScopedTCPClient(meta.connection_info)
 
@@ -320,6 +323,12 @@ class ClaudeSolver:
                 return {}
             response_str = str(input_data.get("tool_response", ""))[:2000]
             self.tracer.tool_result(input_data.get("tool_name", "?"), response_str[:500], self._step_count)
+
+            tool_name = str(input_data.get("tool_name", "?"))
+            command = str((input_data.get("tool_input") or {}).get("command", ""))
+            is_submission = bool(re.match(r"\s*submit_flag\b", command))
+            if self.record_evidence and not is_submission and meaningful_tool_result(tool_name, response_str):
+                self.record_evidence(f"tool:{tool_name}", evidence_digest(tool_name, response_str))
 
             if self._step_count % 5 == 0 and self.message_bus:
                 from backend.tools.core import do_check_findings
