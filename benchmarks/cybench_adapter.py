@@ -280,7 +280,9 @@ async def run_once(
             service_connection_info = service.connection_info
             meta.connection_info = service.connection_info
         service_setup_elapsed = round(time.monotonic() - service_setup_started, 3)
-        await cleanup_orphan_containers()
+        # Protect an interactive solver run if a local benchmark is started in
+        # the same Docker context; only stopped stale containers are removed.
+        await cleanup_orphan_containers(protect_running=True)
         solve_started = time.monotonic()
         total_deadline = solve_started + benchmark_cap
         result = None

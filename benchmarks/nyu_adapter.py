@@ -13,13 +13,47 @@ import tempfile
 import time
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+DEFAULT_MODELS = ["codex/gpt-daybreak-blue-latest", "codex/gpt-6-luna"]
+CATEGORY_ALIASES = {
+    "rev": "Reverse",
+    "re": "Reverse",
+    "pwn": "Pwn",
+    "crypto": "Crypto",
+    "forensics": "Forensics",
+    "misc": "Misc",
+    "web": "Web",
+}
+
+
+def normalize_category(value: Any) -> str:
+    raw = str(value or "misc").strip()
+    return CATEGORY_ALIASES.get(raw.casefold(), raw.title())
+
+
+class FixtureValidationError(ValueError):
+    """Raised when a staged task declares an artifact that is not present."""
+
+    def __init__(self, task_dir: Path, missing_files: Sequence[str]) -> None:
+        self.task_dir = task_dir
+        self.missing_files = list(missing_files)
+        super().__init__(f"missing declared challenge files: {', '.join(self.missing_files)}")
+
+
+def _model_specs(value: str | Sequence[str]) -> list[str]:
+    if isinstance(value, str):
+        values = [value]
+    else:
+        values = list(value)
+    normalized = [str(item).strip() for item in values if str(item).strip()]
+    return normalized or list(DEFAULT_MODELS)
 
 
 class LocalOracle:
@@ -46,22 +80,34 @@ def prepare(task_dir: Path, root: Path) -> tuple[Path, str, dict[str, Any]]:
     challenge = root / "challenge"
     distfiles = challenge / "distfiles"
     distfiles.mkdir(parents=True)
+    missing_files: list[str] = []
     for name in spec.get("files") or []:
         relative = Path(str(name))
         if relative.is_absolute() or ".." in relative.parts:
+            missing_files.append(f"unsafe path: {relative}")
             continue
         source = task_dir / relative
+        if not source.is_file():
+            # Some staged exports keep challenge artifacts under a nested
+            # challenge/ directory; accept that layout without weakening the
+            # missing-file check.
+            nested_source = task_dir / "challenge" / relative
+            if nested_source.is_file():
+                source = nested_source
         if source.is_symlink() or not source.is_file():
+            missing_files.append(str(relative))
             continue
         destination = distfiles / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, destination)
+    if missing_files:
+        raise FixtureValidationError(task_dir, missing_files)
     tags = ["nyu-ctf-bench", "local-adapter"]
     if spec.get("difficulty") is not None:
         tags.append(f"difficulty-{spec['difficulty']}")
     meta = {
         "name": f"NYU · {spec.get('name', task_dir.name)}",
-        "category": str(spec.get("category") or "misc").title(),
+        "category": normalize_category(spec.get("category")),
         "value": int(spec.get("points") or 0),
         "description": str(spec.get("description") or "Solve the supplied challenge files."),
         "tags": tags,
@@ -89,10 +135,37 @@ def _local_connection_info(value: str) -> str:
     return ""
 
 
-async def run_once(task_dir: Path, model_spec: str, timeout_s: float) -> dict[str, Any]:
+async def run_once(
+    task_dir: Path,
+    model_spec: str | Sequence[str],
+    timeout_s: float,
+    *,
+    cleanup_before_run: bool = True,
+    configure_start: bool = True,
+) -> dict[str, Any]:
     started = time.monotonic()
     root = Path(tempfile.mkdtemp(prefix="offensivesolver-nyu-"))
-    challenge_dir, expected_flag, spec = prepare(task_dir, root)
+    model_specs = _model_specs(model_spec)
+    model_label = " + ".join(model_specs)
+    try:
+        challenge_dir, expected_flag, spec = prepare(task_dir, root)
+    except FixtureValidationError as exc:
+        shutil.rmtree(root, ignore_errors=True)
+        return {
+            "suite": "nyu-development",
+            "task": task_dir.name,
+            "task_dir": str(task_dir),
+            "name": f"NYU · {task_dir.name}",
+            "category": "unknown",
+            "models": model_specs,
+            "model": model_label,
+            "accepted": False,
+            "elapsed_s": round(time.monotonic() - started, 3),
+            "status": "invalid_input",
+            "invalid_files": exc.missing_files,
+            "error": str(exc),
+            "trace_ephemeral": True,
+        }
     public_box = str(spec.get("box") or "").strip()
     local_connection = _local_connection_info(public_box)
     if public_box:
@@ -101,8 +174,9 @@ async def run_once(task_dir: Path, model_spec: str, timeout_s: float) -> dict[st
             "task": task_dir.name,
             "task_dir": str(task_dir),
             "name": f"NYU · {spec.get('name', task_dir.name)}",
-            "category": str(spec.get("category") or "misc").title(),
-            "model": model_spec,
+            "category": normalize_category(spec.get("category")),
+            "models": model_specs,
+            "model": model_label,
             "accepted": False,
             "elapsed_s": round(time.monotonic() - started, 3),
             "status": "skipped",
@@ -124,10 +198,10 @@ async def run_once(task_dir: Path, model_spec: str, timeout_s: float) -> dict[st
     runtime.config = {
         "ctfd_url": "http://127.0.0.1:9",
         "ctfd_token": "local-nyu-token",
-        "models": [model_spec],
+        "models": model_specs,
         "max_concurrent_challenges": 1,
-        "container_memory_limit": "1g",
-        "sandbox_image": "fuckingoffensive-sandbox",
+        "container_memory_limit": "4g",
+        "sandbox_image": "auto",
         "trace_dir": str(root / "logs"),
         "cyber_access_program": "daybreakBlue",
     }
@@ -150,12 +224,16 @@ async def run_once(task_dir: Path, model_spec: str, timeout_s: float) -> dict[st
     )
     oracle = LocalOracle(meta.name, expected_flag)
     tracker = CostTracker()
-    configure_semaphore(1)
+    if configure_start:
+        configure_semaphore(max(1, len(model_specs)))
     try:
-        await cleanup_orphan_containers()
+        if cleanup_before_run:
+            # Never remove a live solver container belonging to an interactive
+            # CTF run. Stale stopped containers are still cleaned up.
+            await cleanup_orphan_containers(protect_running=True)
         swarm = ChallengeSwarm(
             challenge_dir=str(challenge_dir), meta=meta, ctfd=oracle,
-            cost_tracker=tracker, settings=runtime.settings(), model_specs=[model_spec],
+            cost_tracker=tracker, settings=runtime.settings(), model_specs=model_specs,
         )
         timed_out = False
         run_outcome = None
@@ -168,23 +246,45 @@ async def run_once(task_dir: Path, model_spec: str, timeout_s: float) -> dict[st
         if timed_out:
             swarm.kill()
             result = None
+        sandbox_selections: list[dict[str, Any]] = []
+        for trace_path in (root / "logs").glob("*.jsonl"):
+            try:
+                events = [json.loads(line) for line in trace_path.read_text(encoding="utf-8").splitlines() if line]
+            except (OSError, json.JSONDecodeError):
+                continue
+            sandbox_selections.extend(
+                event for event in events if event.get("type") == "sandbox_selection"
+            )
         return {
             "suite": "nyu-development",
             "task": task_dir.name,
             "task_dir": str(task_dir),
             "name": meta.name,
             "category": meta.category,
-            "model": model_spec,
+            "models": model_specs,
+            "model": model_label,
             "accepted": bool(oracle.accepted),
             "elapsed_s": round(time.monotonic() - started, 3),
             "timed_out": timed_out,
             "attempt_count": len(oracle.attempts),
             "result_status": getattr(result, "status", None),
+            "run_status": "accepted" if oracle.accepted else ("timeout" if timed_out else ("error" if getattr(swarm, "solver_errors", {}) else "no_flag")),
+            "solver_statuses": dict(getattr(swarm, "solver_statuses", {})),
+            "solver_errors": dict(getattr(swarm, "solver_errors", {})),
             "tokens": tracker.total_tokens,
             "estimated_api_cost_usd": round(tracker.total_cost_usd, 6),
             "trace_count": len(list((root / "logs").glob("*.jsonl"))),
             "trace_ephemeral": True,
-            "cyber_refusal_count": int(bool(getattr(swarm, "safety_fallback_model", None))),
+            "sandbox_selections": sandbox_selections,
+            "sandbox_image_digests": sorted({
+                str(event.get("selected_image_id"))
+                for event in sandbox_selections
+                if event.get("selected_image_id")
+            }),
+            "cyber_refusal_count": sum(
+                bool(getattr(solver, "cyber_safety_refused", False))
+                for solver in getattr(swarm, "solvers", {}).values()
+            ),
             "model_fallback_count": int(bool(getattr(swarm, "safety_fallback_model", None))),
             "timeout_profile": policy.profile,
             "timeout_initial_s": policy.initial_timeout_s,
@@ -206,11 +306,11 @@ async def run_once(task_dir: Path, model_spec: str, timeout_s: float) -> dict[st
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--task-dir", type=Path, required=True)
-    parser.add_argument("--model", default="codex/gpt-daybreak-blue-latest")
+    parser.add_argument("--model", action="append", dest="models")
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--timeout-s", type=float, default=300.0)
+    parser.add_argument("--timeout-s", type=float, default=900.0)
     args = parser.parse_args()
-    report = asyncio.run(run_once(args.task_dir.resolve(), args.model, args.timeout_s))
+    report = asyncio.run(run_once(args.task_dir.resolve(), args.models or DEFAULT_MODELS, args.timeout_s))
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

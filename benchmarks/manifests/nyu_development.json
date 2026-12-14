@@ -9,6 +9,6 @@
   "initial_smoke": [
     {"id": "2013q-cry-csawpad", "category": "crypto", "local_service": false}
   ],
-  "batch_runner": "python benchmarks/nyu_suite.py --task-root /path/to/staged/nyu/development --concurrency 2",
+  "batch_runner": "python benchmarks/nyu_suite.py --task-root /path/to/staged/nyu/development --model codex/gpt-daybreak-blue-latest --model codex/gpt-6-luna --timeout-s 900 --concurrency 2",
   "note": "Docker 서비스가 필요한 항목은 로컬 이미지/네트워크를 준비한 뒤 adapter에 추가합니다. 공개 대상에 직접 연결하지 않습니다. box가 있는 항목은 local fixture 없이는 skipped로 기록합니다."
 }

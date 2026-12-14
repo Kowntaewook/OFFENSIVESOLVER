@@ -16,19 +16,19 @@ import json
 import sys
 import time
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from benchmarks.nyu_adapter import run_once
+from benchmarks.nyu_adapter import DEFAULT_MODELS, normalize_category, run_once
 
 
 def discover_tasks(root: str | Path, categories: Iterable[str] | None = None) -> list[Path]:
     """Return deterministic staged task directories under ``root``."""
     base = Path(root).resolve()
-    wanted = {str(item).casefold() for item in (categories or []) if str(item).strip()}
+    wanted = {normalize_category(item).casefold() for item in (categories or []) if str(item).strip()}
     tasks: list[Path] = []
     for challenge_json in sorted(base.glob("**/challenge.json")):
         task_dir = challenge_json.parent
@@ -36,7 +36,7 @@ def discover_tasks(root: str | Path, categories: Iterable[str] | None = None) ->
             spec = json.loads(challenge_json.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
-        category = str(spec.get("category") or "misc").casefold()
+        category = normalize_category(spec.get("category")).casefold()
         if wanted and category not in wanted:
             continue
         tasks.append(task_dir)
@@ -45,18 +45,35 @@ def discover_tasks(root: str | Path, categories: Iterable[str] | None = None) ->
 
 async def run_suite(
     task_dirs: list[Path],
-    model: str,
+    model: str | Sequence[str],
     timeout_s: float,
     concurrency: int,
 ) -> dict[str, Any]:
     """Run staged tasks with a bounded number of local solver jobs."""
-    semaphore = asyncio.Semaphore(max(1, int(concurrency)))
+    models = [model] if isinstance(model, str) else [str(item) for item in model]
+    models = [item.strip() for item in models if item.strip()] or list(DEFAULT_MODELS)
+    concurrency = max(1, int(concurrency))
+    semaphore = asyncio.Semaphore(concurrency)
     started = time.monotonic()
+
+    from backend.sandbox import cleanup_orphan_containers, configure_semaphore
+
+    # Cleanup is a batch boundary operation. Calling the global-label cleanup
+    # from every task would allow a later task to delete an earlier task's
+    # active sandbox while the batch is running.
+    configure_semaphore(max(1, concurrency * len(models)))
+    await cleanup_orphan_containers(protect_running=True)
 
     async def run_task(task_dir: Path) -> dict[str, Any]:
         async with semaphore:
             try:
-                report = await run_once(task_dir, model, timeout_s)
+                report = await run_once(
+                    task_dir,
+                    models,
+                    timeout_s,
+                    cleanup_before_run=False,
+                    configure_start=False,
+                )
                 report["batch_status"] = "completed"
                 return report
             except Exception as exc:  # keep one broken fixture from hiding the batch
@@ -72,16 +89,30 @@ async def run_suite(
     reports = await asyncio.gather(*(run_task(path) for path in task_dirs))
     accepted = sum(bool(report.get("accepted")) for report in reports)
     skipped = sum(report.get("status") == "skipped" for report in reports)
+    invalid = sum(report.get("status") == "invalid_input" for report in reports)
+    eligible = len(reports) - skipped - invalid
+    sandbox_digests = sorted({
+        digest
+        for report in reports
+        for digest in report.get("sandbox_image_digests", [])
+    })
     return {
         "suite": "nyu-development-batch",
-        "model": model,
+        "models": models,
+        "model": " + ".join(models),
         "task_count": len(reports),
         "accepted_count": accepted,
-        "eligible_count": len(reports) - skipped,
+        "eligible_count": eligible,
         "skipped_count": skipped,
-        "solve_rate": round(accepted / (len(reports) - skipped), 4) if reports and len(reports) > skipped else 0.0,
+        "invalid_input_count": invalid,
+        "solve_rate": round(accepted / eligible, 4) if eligible > 0 else 0.0,
+        "timeout_count": sum(bool(report.get("timed_out")) for report in reports),
+        "error_count": sum(report.get("run_status") == "error" for report in reports),
+        "no_flag_count": sum(report.get("run_status") == "no_flag" for report in reports),
+        "timeout_extension_count": sum(int(report.get("timeout_extensions") or 0) for report in reports),
+        "sandbox_image_digests": sandbox_digests,
         "elapsed_s": round(time.monotonic() - started, 3),
-        "concurrency": max(1, int(concurrency)),
+        "concurrency": concurrency,
         "timeout_s": timeout_s,
         "tasks": reports,
     }
@@ -90,8 +121,8 @@ async def run_suite(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run staged NYU CTF Bench tasks offline")
     parser.add_argument("--task-root", type=Path, required=True)
-    parser.add_argument("--model", default="codex/gpt-daybreak-blue-latest")
-    parser.add_argument("--timeout-s", type=float, default=300.0)
+    parser.add_argument("--model", action="append", dest="models")
+    parser.add_argument("--timeout-s", type=float, default=900.0)
     parser.add_argument("--concurrency", type=int, default=2)
     parser.add_argument("--category", action="append", dest="categories")
     parser.add_argument("--limit", type=int)
@@ -100,7 +131,7 @@ def main() -> None:
     tasks = discover_tasks(args.task_root, args.categories)
     if args.limit is not None:
         tasks = tasks[: max(0, args.limit)]
-    report = asyncio.run(run_suite(tasks, args.model, args.timeout_s, args.concurrency))
+    report = asyncio.run(run_suite(tasks, args.models or DEFAULT_MODELS, args.timeout_s, args.concurrency))
     encoded = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
