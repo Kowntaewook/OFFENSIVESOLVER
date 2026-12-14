@@ -33,6 +33,16 @@ OFFENSIVESOLVER 운영 점수는 공식 Cybench·NYU 점수가 아닙니다.
 
 최신 CCE급 Web/Pwn 6문제 회차는 6/6 승인, 전체 137.936초, p50 38.645초, p95 137.697초였습니다. 이전 291.785초 회차보다 짧지만 단일 stochastic 회차이므로 최적화 효과를 확정하려면 같은 조건의 paired 반복이 더 필요합니다. [`benchmarks/local-e2e-20261214-100746/REPORT.md`](benchmarks/local-e2e-20261214-100746/REPORT.md)
 
+동일 조건 재측정은 5/6 승인, 297.161초, p50 117.415초, p95/max 296.817초였습니다. 따라서 현재 단일 회차 증거만으로는 성능 개선을 재현했다고 결론낼 수 없습니다. [`benchmarks/local-e2e-20261214-101337/REPORT.md`](benchmarks/local-e2e-20261214-101337/REPORT.md)
+
+### 2026-12-14 전체 회귀 세트 재실행
+
+현재 로컬에서 실행 가능한 회귀 세트를 한 번에 다시 측정했습니다. 로컬 CCE 18문제는 **18/18, 189.004초 wall-clock, p50 55.919초, p95 182.753초, 운영 점수 87.816점**이었고, 고난도 Web/Pwn/Reverse 9문제는 **9/9, 146.521초, p50 60.417초, p95 146.109초, 90.259점**이었습니다. Cybench는 Dynastic 37.034초, Permuted 75.431초, FlecksOfGold + QEMU 243.859초에 각각 승인됐고, 로컬 HTTP/TCP fixture도 15.927초/10.395초에 승인됐습니다.
+
+현재 스테이징된 NYU 오프라인 subset 28개는 **6/28(21.43%)**, 1,359.044초 wall-clock이었습니다. 이는 upstream 57개 전체 점수가 아니며, 공개 endpoint 없이 로컬 파일과 oracle만 사용한 결과입니다. 분야별로 Crypto 2/7, Misc 2/2, Pwn 0/1, Reverse 1/9, Forensics 1/9이 승인됐고, 300초 deadline/stall timeout이 주요 실패 유형이었습니다.
+
+전체 원본과 분야별 결과는 [`benchmarks/all-benchmarks-20261214/REPORT.md`](benchmarks/all-benchmarks-20261214/REPORT.md)에 모았습니다.
+
 ### CCE 스타일 18문제 최신 회차
 
 - 승인: 18/18

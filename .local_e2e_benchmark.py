@@ -704,13 +704,26 @@ async def main():
                     sandbox_image_digests[digest] = sandbox_image_digests.get(digest, 0) + 1
                 if event.get("type") == "finish" and event.get("status") == "flag_found" and event.get("confirmed"):
                     accepted_by_model[model_name] = accepted_by_model.get(model_name, 0) + 1
-            stats = trace_stats.setdefault(challenge_name, {"scope_retry_count": 0, "cyber_refusal_count": 0, "model_fallback_count": 0})
+            stats = trace_stats.setdefault(challenge_name, {
+                "scope_retry_count": 0,
+                "cyber_refusal_count": 0,
+                "quota_error_count": 0,
+                "model_fallback_count": 0,
+            })
             stats["scope_retry_count"] += sum(e.get("type") == "cyber_scope_retry" for e in trace_events)
             stats["model_fallback_count"] += sum(e.get("type") == "model_fallback" for e in trace_events)
             dynamic_fallback_attempts += sum(e.get("type") == "model_fallback" for e in trace_events)
             stats["cyber_refusal_count"] += sum(
                 e.get("type") == "turn_failed"
                 and any(marker in e.get("error", "").lower() for marker in CYBER_REFUSAL_MARKERS)
+                for e in trace_events
+            )
+            stats["quota_error_count"] += sum(
+                e.get("type") in {"turn_failed", "model_error", "error"}
+                and any(
+                    marker in " ".join(str(e.get(key, "")) for key in ("error", "message", "detail")).lower()
+                    for marker in ("quota", "rate limit", "at capacity", "overloaded", "usage limit")
+                )
                 for e in trace_events
             )
             if (
@@ -763,6 +776,7 @@ async def main():
                 "timed_out":bool(result.get("timed_out", False)),
                 "scope_retry_count":trace_stats.get(name, {}).get("scope_retry_count", 0),
                 "cyber_refusal_count":trace_stats.get(name, {}).get("cyber_refusal_count", 0),
+                "quota_error_count":trace_stats.get(name, {}).get("quota_error_count", 0),
                 "model_fallback_count":max(
                     trace_stats.get(name, {}).get("model_fallback_count", 0),
                     1 if result.get("fallback_model") else 0,
@@ -774,6 +788,15 @@ async def main():
         usage = runtime.cost_tracker.get_usage_by_model() if runtime.cost_tracker else {}
         queue_waits = [x["queue_wait_s"] for x in rows if x["queue_wait_s"] is not None]
         accept_times = [x["publish_to_accept_s"] for x in rows if x["publish_to_accept_s"] is not None]
+        category_counts: dict[str, int] = {}
+        for row in rows:
+            category_counts[row["category"]] = category_counts.get(row["category"], 0) + 1
+        category_scope = " + ".join(f"{category} {count}개" for category, count in category_counts.items()) or "없음"
+        tail_row = max(
+            (row for row in rows if row["publish_to_accept_s"] is not None),
+            key=lambda row: row["publish_to_accept_s"],
+            default=None,
+        )
         policy_settings = runtime.settings()
         summary={"run_id":out_dir.name,"started_at":datetime.fromtimestamp(published_at).astimezone().isoformat(),
                  "duration_s":solve_duration_s,"solve_duration_s":solve_duration_s,
@@ -797,7 +820,11 @@ async def main():
                                    "stall_s":policy_settings.challenge_timeout_stall_s},
                  "cyber_refusal_fallback_model":None,
                  "cyber_refusal_flow":"Daybreak and Luna run in parallel; no duplicate Luna fallback is created after a refusal.",
-                 "challenge_count":len(records),"accepted_count":len(accepted),"attempt_count":len(attempts),
+                 "challenge_count":len(records),"accepted_count":len(accepted),
+                 "solve_rate":round(len(accepted) / len(records), 4) if records else 0.0,
+                 "tail_challenge":tail_row["name"] if tail_row else None,
+                 "tail_s":tail_row["publish_to_accept_s"] if tail_row else None,
+                 "attempt_count":len(attempts),
                  "writeups_generated":sum(1 for x in rows if x["writeup_status"]=="generated"),
                  "tokens":runtime.cost_tracker.total_tokens if runtime.cost_tracker else 0,
                  "estimated_api_cost_usd":round(runtime.cost_tracker.total_cost_usd,4) if runtime.cost_tracker else 0,
@@ -805,6 +832,9 @@ async def main():
                  "accepted_after_scope_retry":sum(1 for x in rows if x["result"]=="accepted" and x["scope_retry_count"]>0 and x["model_fallback_count"]==0),
                  "luna_fallback_count":sum(x["model_fallback_count"] for x in rows),
                  "accepted_after_luna_fallback":sum(1 for x in rows if x["result"]=="accepted" and x["model_fallback_count"]>0),
+                 "cyber_refusal_count":sum(x["cyber_refusal_count"] for x in rows),
+                 "quota_error_count":sum(x["quota_error_count"] for x in rows),
+                 "timeout_count":sum(1 for x in rows if x["timed_out"]),
                  "queue_wait_p50_s":percentile(queue_waits, 0.50),
                  "queue_wait_p95_s":percentile(queue_waits, 0.95),
                  "publish_to_accept_p50_s":percentile(accept_times, 0.50),
@@ -830,7 +860,7 @@ async def main():
         f"- 대상: 로컬 CTFd 호환 모의 서버와 직접 만든 {summary.get('challenge_count', 0)}개 합성 문제 ({'CCE 스타일 난이도' if BENCHMARK_PROFILE == 'cce' else '기본 시트'})",
         f"- 실제 실행 모델: {', '.join(MODELS)}",
         "- 실행 모델: Daybreak + Luna 병렬 실행 · Daybreak 거절 시 이미 실행 중인 Luna 결과 사용",
-        f"- 분야/수: Crypto, Web, Reverse, Pwn, Forensics, Misc 각 {summary.get('challenge_count', 0)//6}문제",
+        f"- 분야/수: {category_scope} (CCE 스타일 난이도)",
         f"- 동시 문제 슬롯: {SLOTS}",
         f"- 샌드박스 이미지 프로필: {BENCHMARK_SANDBOX_IMAGE} · 메모리 {BENCHMARK_MEMORY_LIMIT}",
         f"- 문제 풀이·CTFd 승인 경과: {summary.get('solve_duration_s',0)}초",
@@ -839,6 +869,8 @@ async def main():
         f"- 동적 Luna fallback: {summary.get('luna_fallback_count',0)}회 · fallback 후 승인: {summary.get('accepted_after_luna_fallback',0)}문제",
         f"- 큐 대기 p50/p95: {summary.get('queue_wait_p50_s','—')}초 / {summary.get('queue_wait_p95_s','—')}초",
         f"- 공개→승인 p50/p95: {summary.get('publish_to_accept_p50_s','—')}초 / {summary.get('publish_to_accept_p95_s','—')}초",
+        f"- 최장 승인: {summary.get('tail_challenge') or '—'} · {summary.get('tail_s','—')}초",
+        f"- 보안 거절/용량 오류/타임아웃: {summary.get('cyber_refusal_count',0)} / {summary.get('quota_error_count',0)} / {summary.get('timeout_count',0)}",
         f"- 버튼 클릭 시뮬레이션 롸업 생성: {summary.get('writeups_generated',0)}/{summary.get('accepted_count',0)}개 · 별도 생성 {summary.get('writeup_generation_duration_s',0)}초",
         f"- 기록된 토큰: {summary.get('tokens',0):,}",
         f"- 앱 기록 토큰 환산 비용(구독 실제 과금액 아님): ${summary.get('estimated_api_cost_usd',0):.4f}",

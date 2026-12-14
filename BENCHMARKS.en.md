@@ -33,6 +33,16 @@ Service lifecycle smoke: one local HTTP fixture was approved in 18.458 s and one
 
 The latest CCE-level Web/Pwn run approved 6/6 in 137.936 s, with a 38.645 s p50 and 137.697 s p95. It is faster than the earlier 291.785 s run, but it is a single stochastic run; paired repeats are required before attributing the change solely to optimization. [`benchmarks/local-e2e-20261214-100746/REPORT.md`](benchmarks/local-e2e-20261214-100746/REPORT.md)
 
+The identical-condition rerun approved 5/6 in 297.161 s, with a 117.415 s p50 and 296.817 s p95/max. The single-run evidence therefore does not establish a reproducible performance improvement. [`benchmarks/local-e2e-20261214-101337/REPORT.md`](benchmarks/local-e2e-20261214-101337/REPORT.md)
+
+### Full available regression matrix · 2026-12-14
+
+The full set currently runnable from the local workspace was re-measured under the same Daybreak + Luna conditions. Local CCE 18 approved **18/18 in 189.004 s wall-clock**, with a 55.919 s p50, 182.753 s p95, and an 87.816 operational score. The high-difficulty Web/Pwn/Reverse slice approved **9/9 in 146.521 s**, with a 60.417 s p50, 146.109 s p95, and a 90.259 score. Cybench Dynastic, Permuted, and FlecksOfGold + QEMU completed in 37.034 s, 75.431 s, and 243.859 s; local HTTP/TCP service fixtures completed in 15.927 s and 10.395 s.
+
+The locally staged NYU offline subset completed **6/28 (21.43%)** in 1,359.044 s wall-clock. This is not the upstream 57-task score: it uses only staged local files and an answer oracle, with no public endpoint access. Category results were Crypto 2/7, Misc 2/2, Pwn 0/1, Reverse 1/9, and Forensics 1/9; 300 s deadline/stall timeouts were the dominant failure type.
+
+The complete source report is [`benchmarks/all-benchmarks-20261214/REPORT.md`](benchmarks/all-benchmarks-20261214/REPORT.md).
+
 The latest local CCE-style run approved 18/18 challenges in 197.797 s wall-clock, with 57.813 s p50 and 145.740 s p95. It used eight slots, `auto`, 4 GB containers, and Daybreak + Luna in parallel. Full report: [`benchmarks/local-e2e-20261213-230445/REPORT.md`](benchmarks/local-e2e-20261213-230445/REPORT.md).
 
 The single exploratory Web/Pwn run used a local CTFd-compatible server with three Web and three Pwn synthetic CCE-level fixtures. It approved 6/6 in 291.785 s; Pwn Format Chain created the long tail. This is not a repeated Cybench service benchmark.

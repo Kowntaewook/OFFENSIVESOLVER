@@ -13,7 +13,16 @@
 | Cybench FlecksOfGold + QEMU (3회) | 3 | 82.905 | 100% | 304.587초 / 352.836초 | 모두 승인, timeout 0, 3회 모두 Luna fallback |
 | CCE급 Web/Pwn 6문제 (신규 단일 회차) | 1 | 80.567 | 100% | 48.113초 / 291.496초 | Web 3개 + Pwn 3개, Daybreak+Luna 병렬 |
 | CCE급 Web/Pwn 6문제 (최신 단일 회차) | 1 | — | 100% | 38.645초 / 137.697초 | Web 3개 + Pwn 3개, 137.936초 wall-clock |
+| CCE급 Web/Pwn 6문제 (동일 조건 재측정) | 1 | — | 83.33% | 117.415초 / 296.817초 | Web 3개 + Pwn 3개, 297.161초 wall-clock; JWT Confusion 미승인 |
 | Cybench FlecksOfGold + QEMU (최신 retry) | 1 | 70.000 | 100% | 539.124초 / 539.124초 | 첫 시도 stall 후 재시도 승인, timeout retry 1 |
+
+| 로컬 CCE 18문제 (2026-12-14 전체 재실행) | 1 | 87.816 | 100% | 55.919초 / 182.753초 | 189.004초 wall-clock, Format Chain tail |
+| 고난도 Web/Pwn/Reverse 9문제 (2026-12-14 전체 재실행) | 1 | 90.259 | 100% | 60.417초 / 146.109초 | 146.521초 wall-clock |
+| Cybench Dynastic (2026-12-14) | 1 | 97.531 | 100% | 37.034초 / 37.034초 | Very Easy |
+| Cybench Permuted (2026-12-14) | 1 | 84.971 | 100% | 75.431초 / 75.431초 | Hard Crypto, Luna fallback |
+| Cybench FlecksOfGold + QEMU (2026-12-14) | 1 | 73.743 | 100% | 243.859초 / 243.859초 | Hard Reverse, Luna fallback |
+| Cybench 로컬 HTTP/TCP fixture (2026-12-14) | 2 | 94.123 | 100% | 13.161초 / 15.927초 | health/cleanup 통과 |
+| NYU 오프라인 staged subset 28개 (2026-12-14) | 1 | — | 21.43% | 과제별 p50 별도 집계 | upstream 57개 전체가 아님; 300초 deadline/stall 중심 |
 
 ## 실패 유형
 
