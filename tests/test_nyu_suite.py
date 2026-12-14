@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from benchmarks.nyu_suite import discover_tasks, run_suite
-from benchmarks.nyu_adapter import run_once
+from benchmarks.nyu_adapter import classify_run_status, run_once
 
 
 def _write_task(root: Path, name: str, category: str) -> None:
@@ -132,3 +132,18 @@ def test_nyu_batch_counts_task_exceptions_as_errors(monkeypatch, tmp_path: Path)
     assert report["solve_rate"] == 0.5
     broken_report = next(item for item in report["tasks"] if item["task"] == "broken")
     assert broken_report["run_status"] == "error"
+
+
+def test_nyu_classifies_solver_error_status_as_error() -> None:
+    assert classify_run_status(
+        accepted=False,
+        timed_out=False,
+        solver_statuses={"codex/gpt-6-luna": "error"},
+        solver_errors={},
+    ) == "error"
+    assert classify_run_status(
+        accepted=False,
+        timed_out=False,
+        solver_statuses={"codex/gpt-6-luna": "gave_up"},
+        solver_errors={},
+    ) == "no_flag"

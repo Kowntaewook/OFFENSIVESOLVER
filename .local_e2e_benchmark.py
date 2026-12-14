@@ -21,8 +21,8 @@ except ValueError:
     SLOTS = 6
 BENCHMARK_PROFILE = os.environ.get("OFFENSIVESOLVER_BENCHMARK_PROFILE", "baseline").strip().lower() or "baseline"
 CCE_ONLY = os.environ.get("OFFENSIVESOLVER_BENCHMARK_CCE_ONLY", "0").strip().lower() in {"1", "true", "yes"}
-BENCHMARK_SANDBOX_IMAGE = os.environ.get("OFFENSIVESOLVER_BENCHMARK_SANDBOX_IMAGE", "fuckingoffensive-sandbox").strip() or "fuckingoffensive-sandbox"
-BENCHMARK_MEMORY_LIMIT = os.environ.get("OFFENSIVESOLVER_BENCHMARK_MEMORY_LIMIT", "1g").strip() or "1g"
+BENCHMARK_SANDBOX_IMAGE = os.environ.get("OFFENSIVESOLVER_BENCHMARK_SANDBOX_IMAGE", "auto").strip() or "auto"
+BENCHMARK_MEMORY_LIMIT = os.environ.get("OFFENSIVESOLVER_BENCHMARK_MEMORY_LIMIT", "4g").strip() or "4g"
 BENCHMARK_CATEGORIES = {
     item.strip().lower()
     for item in os.environ.get("OFFENSIVESOLVER_BENCHMARK_CATEGORIES", "").split(",")

@@ -24,7 +24,7 @@ Daybreak and Luna may run in parallel. An explicit Daybreak cyber-safety refusal
 | --- | --- |
 | Web/Crypto/Forensics/Misc | Base sandbox |
 | Reverse/Pwn or detected binary | Ghidra sandbox |
-| x86-64 ELF on an ARM64 host | Ghidra + QEMU sandbox |
+| x86-64 ELF on an ARM64 host | Ghidra + QEMU sandbox (when the QEMU capability is verified) |
 
 Archives are inspected through member headers without extraction or execution. If a specialized image is unavailable, the runtime falls back to the base image once and records the reason in the trace.
 
@@ -32,7 +32,9 @@ Archives are inspected through member headers without extraction or execution. I
 
 Every category uses the same bounded policy: normal 300→900 s, hard 300→900 s, and extreme 300→1,200 s. The 240 s point is an observation checkpoint. Extensions require a new finding, validated result, or approval; Daybreak/Luna and sandbox retries share the challenge budget.
 
-Progress extensions use a shared admission gate in both the live coordinator and the offline batch runner. The default `challenge_timeout_extension_slots` is 2. A task that cannot acquire a slot ends at that checkpoint with `extension_slot_unavailable`, preventing long tails from consuming all challenge concurrency.
+Progress extensions use a shared admission gate in both the live coordinator and the offline batch runner. The default `challenge_timeout_extension_slots` is 2. A progressing task waits for a slot within its hard-deadline/stall budget and records `admission_wait_s`; the slot is released only after timeout cleanup has reaped the swarm.
+
+The plain Ghidra image is not assumed to inherit QEMU. An ARM64 host running an x86-64 ELF requires the capability-verified `fuckingoffensive-sandbox-qemu` or `fuckingoffensive-sandbox-ghidra-qemu` image.
 
 Long-running challenges use a separate lane capped at roughly 25% of slots so one tail does not block newly published work.
 
@@ -56,4 +58,4 @@ Traces record file hashes, commands, requests/responses, observations, hypothese
 
 ## Current limits
 
-The current Cybench Web/Pwn table uses local synthetic fixtures rather than public services. NYU development is measured through a provenance-pinned, file-only 28-task subset of the 57 upstream tasks; the latest run approved 8/28, with 14 timeouts and 6 no-flag finishes. This is not an official NYU score, and entries with public `box` endpoints are skipped unless a local service fixture exists. QEMU measurements depend on the sandbox image and host architecture, so reports must retain those conditions. The local E2E benchmark harness uses a 1,200 s outer deadline by default to avoid racing the per-task hard cap; override it with `OFFENSIVESOLVER_BENCHMARK_DEADLINE_S`.
+The current Cybench Web/Pwn table uses local synthetic fixtures rather than public services. NYU development is measured through a provenance-pinned, file-only 28-task subset of the 57 upstream tasks; the historical run approved 8/28, with 14 timeouts and six entries labelled no-flag. Both model lanes reported `ERROR` for those six, so the current adapter treats them as solver errors. This is not an official NYU score, and entries with public `box` endpoints are skipped unless a local service fixture exists. QEMU measurements depend on the sandbox image and host architecture, so reports must retain those conditions. The local E2E benchmark harness uses a 1,200 s outer deadline by default to avoid racing the per-task hard cap; override it with `OFFENSIVESOLVER_BENCHMARK_DEADLINE_S`.

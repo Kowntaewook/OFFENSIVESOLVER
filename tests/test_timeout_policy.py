@@ -259,6 +259,116 @@ def test_extension_slot_denial_does_not_block_other_work() -> None:
     asyncio.run(scenario())
 
 
+def test_extension_slot_waits_for_a_recently_released_slot() -> None:
+    from backend.admission import ExtensionAdmission
+
+    class GatedSwarm:
+        class Challenge:
+            name = "queued-gated"
+
+        meta = Challenge()
+
+        def __init__(self, admission) -> None:
+            self.progress = 0
+            self.extension_admission = admission
+            self.events = []
+
+        def progress_snapshot(self):
+            return {"progress_seq": self.progress, "confirmed": False}
+
+        def progress_eligible_for_extension(self):
+            return True
+
+        async def run(self):
+            await asyncio.sleep(0.025)
+            self.progress = 1
+            await asyncio.sleep(0.16)
+            return "done"
+
+        def kill(self):
+            return None
+
+        def record_timeout_event(self, event_type: str, **details):
+            self.events.append((event_type, details))
+
+    async def scenario() -> None:
+        admission = ExtensionAdmission(1)
+        assert await admission.try_acquire()
+        swarm = GatedSwarm(admission)
+
+        async def release_later() -> None:
+            await asyncio.sleep(0.10)
+            admission.release()
+
+        releaser = asyncio.create_task(release_later())
+        policy = TimeoutPolicy("hard", 0.06, 0.30, 0.12, 0.20, 1, True, "test")
+        outcome = await run_swarm_with_policy(swarm, policy, poll_interval_s=0.01)
+        await releaser
+        assert outcome.extension_count == 1
+        assert outcome.admission_wait_s >= 0.02
+        assert any(event == "extension_admission_wait" for event, _ in swarm.events)
+
+    asyncio.run(scenario())
+
+
+def test_extension_slot_releases_after_swarm_cleanup() -> None:
+    from backend.admission import ExtensionAdmission
+
+    class OrderedSwarm:
+        class Challenge:
+            name = "ordered-gated"
+
+        meta = Challenge()
+
+        def __init__(self, admission) -> None:
+            self.progress = 0
+            self.extension_admission = admission
+            self.events = []
+
+        def progress_snapshot(self):
+            return {"progress_seq": self.progress, "confirmed": False}
+
+        def progress_eligible_for_extension(self):
+            return True
+
+        async def run(self):
+            await asyncio.sleep(0.02)
+            self.progress = 1
+            await asyncio.sleep(0.2)
+            return "done"
+
+        def kill(self):
+            self.events.append("kill")
+
+        async def stop(self):
+            self.events.append("stop")
+
+        def record_timeout_event(self, event_type: str, **details):
+            return None
+
+    class OrderedAdmission(ExtensionAdmission):
+        def __init__(self, events):
+            super().__init__(1)
+            self.events = events
+
+        def release(self):
+            self.events.append("release")
+            super().release()
+
+    async def scenario() -> None:
+        events = []
+        admission = OrderedAdmission(events)
+        swarm = OrderedSwarm(admission)
+        swarm.events = events
+        policy = TimeoutPolicy("hard", 0.04, 0.10, 0.03, 0.01, 1, True, "test")
+        outcome = await run_swarm_with_policy(swarm, policy, poll_interval_s=0.005)
+        assert outcome.timed_out is True
+        assert swarm.events.index("release") > swarm.events.index("kill")
+        assert swarm.events.index("release") > swarm.events.index("stop")
+
+    asyncio.run(scenario())
+
+
 def test_solver_bump_cooldown_uses_bounded_settings() -> None:
     from backend.config import solver_bump_cooldown
 

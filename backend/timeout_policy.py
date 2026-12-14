@@ -44,6 +44,7 @@ class SwarmRunOutcome:
     timeout_reason: str | None
     extension_count: int
     policy: TimeoutPolicy
+    admission_wait_s: float = 0.0
 
 
 _HARD_WORDS = re.compile(r"(?i)(?<![a-z0-9])(hard|expert|advanced|difficult)(?![a-z0-9])")
@@ -182,6 +183,7 @@ async def run_swarm_with_policy(swarm: Any, policy: TimeoutPolicy, poll_interval
     stalled = False
     observation_recorded = False
     extension_slot_held = False
+    admission_wait_s = 0.0
 
     try:
         while True:
@@ -197,7 +199,10 @@ async def run_swarm_with_policy(swarm: Any, policy: TimeoutPolicy, poll_interval
                     result = None
                 except Exception:
                     result = None
-                return SwarmRunOutcome(result, round(now - started, 3), False, False, None, extensions, policy)
+                return SwarmRunOutcome(
+                    result, round(now - started, 3), False, False, None, extensions, policy,
+                    admission_wait_s=round(admission_wait_s, 3),
+                )
 
             heartbeat = getattr(swarm, "record_monitor_heartbeat", None)
             if callable(heartbeat):
@@ -239,7 +244,17 @@ async def run_swarm_with_policy(swarm: Any, policy: TimeoutPolicy, poll_interval
                 if progress_since_checkpoint and eligible and now - last_progress <= policy.stall_timeout_s:
                     admission = getattr(swarm, "extension_admission", None)
                     if admission is not None and not extension_slot_held:
-                        acquired = await admission.try_acquire()
+                        wait_budget = min(
+                            max(0.0, policy.stall_timeout_s - max(0.0, now - last_progress)),
+                            max(0.0, hard_deadline - now),
+                        )
+                        wait_started = time.monotonic()
+                        acquire = getattr(admission, "acquire", None)
+                        if callable(acquire):
+                            acquired = await acquire(wait_budget)
+                        else:
+                            acquired = await admission.try_acquire()
+                        admission_wait_s += time.monotonic() - wait_started
                         if not acquired:
                             timeout_reason = "extension_slot_unavailable"
                             stalled = True
@@ -248,6 +263,9 @@ async def run_swarm_with_policy(swarm: Any, policy: TimeoutPolicy, poll_interval
                                 record("extension_denied", reason=timeout_reason)
                             break
                         extension_slot_held = True
+                        record = getattr(swarm, "record_timeout_event", None)
+                        if callable(record) and admission_wait_s > 0.01:
+                            record("extension_admission_wait", wait_s=round(admission_wait_s, 3))
                     extensions += 1
                     checkpoint = min(hard_deadline, checkpoint + policy.extension_s)
                     progress_since_checkpoint = False
@@ -271,9 +289,6 @@ async def run_swarm_with_policy(swarm: Any, policy: TimeoutPolicy, poll_interval
                 stalled = False
             break
     finally:
-        admission = getattr(swarm, "extension_admission", None)
-        if extension_slot_held and admission is not None:
-            admission.release()
         if not task.done():
             kill = getattr(swarm, "kill", None)
             if callable(kill):
@@ -282,6 +297,12 @@ async def run_swarm_with_policy(swarm: Any, policy: TimeoutPolicy, poll_interval
             stop = getattr(swarm, "stop", None)
             if callable(stop):
                 await stop()
+        # Release only after the timed-out swarm has stopped using its
+        # extension resources. Otherwise the next challenge can acquire the
+        # slot while the previous solver is still being reaped.
+        admission = getattr(swarm, "extension_admission", None)
+        if extension_slot_held and admission is not None:
+            admission.release()
 
     elapsed = round(time.monotonic() - started, 3)
     record = getattr(swarm, "record_timeout_event", None)
@@ -299,5 +320,11 @@ async def run_swarm_with_policy(swarm: Any, policy: TimeoutPolicy, poll_interval
             cost_usd=0.0,
             log_path="",
         )
-        return SwarmRunOutcome(confirmed_result, elapsed, False, False, None, extensions, policy)
-    return SwarmRunOutcome(None, elapsed, True, stalled, timeout_reason or "deadline", extensions, policy)
+        return SwarmRunOutcome(
+            confirmed_result, elapsed, False, False, None, extensions, policy,
+            admission_wait_s=round(admission_wait_s, 3),
+        )
+    return SwarmRunOutcome(
+        None, elapsed, True, stalled, timeout_reason or "deadline", extensions, policy,
+        admission_wait_s=round(admission_wait_s, 3),
+    )

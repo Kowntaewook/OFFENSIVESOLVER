@@ -33,7 +33,7 @@ OFFENSIVESOLVER 운영 점수는 공식 Cybench·NYU 점수가 아닙니다.
 | Cybench FlecksOfGold + QEMU (2026-12-14 재실행) | **83.398점**, 297.097초 | Hard Reverse, 240초 checkpoint 후 승인 |
 | 로컬 CCE 스타일 18문제 최종 회귀 | **80.000점**, p95 333.039초 | 18/18, 6슬롯, extension slot 2 |
 | 고난도 Web/Pwn/Reverse 9문제 최종 회귀 | **87.027점**, p95 194.589초 | 9/9, 6슬롯, extension slot 2 |
-| NYU development file-only 28문제 | **8/28 승인** | timeout 14, no-flag 6, error 0 |
+| NYU development file-only 28문제 | **8/28 승인** | timeout 14, solver error 6 (historical JSON label: no-flag) |
 
 서비스 lifecycle smoke: 로컬 HTTP fixture 1개가 18.458초에 승인됐고, TCP/Pwn fixture 1개가 20.081초에 승인됐습니다. 둘 다 health check와 cleanup까지 통과했으며 공식 Cybench Web/Pwn 점수에는 포함하지 않습니다. [`benchmarks/cybench-service-smoke-20261214/REPORT.md`](benchmarks/cybench-service-smoke-20261214/REPORT.md)
 
@@ -145,6 +145,12 @@ NYU 정적 subset 병렬 smoke에서는 Reverse `odd`가 87.783초에 승인됐�
 
 Cybench 최신 단일 측정은 Dynastic 42.261초, Permuted 69.630초, FlecksOfGold + QEMU retry 회차 556.087초(첫 시도 stall timeout 후 재시도 승인), 로컬 HTTP/TCP fixture 26.201초/19.667초였습니다. Flecks retry를 끈 별도 회차는 277.872초에 timeout이 아니라 모델 미승인 종료로 분류됐습니다.
 
-NYU development file-only 28개도 고정 source commit 기준으로 재실행했습니다. **8/28 승인, 2,506.278초 wall-clock, timeout 14, no-flag 6, error 0**이었고, Crypto 2/7·Forensics 2/9·Misc 2/2·Pwn 0/1·Reverse 2/9였습니다. 이 subset은 upstream development 57개 전체가 아니며, 최신 evidence gate·shared extension admission 조건을 사용했으므로 과거 13/28과 직접적인 성능 우열을 단정하지 않습니다. provenance와 task 목록은 [`benchmarks/manifests/nyu_development_28.json`](benchmarks/manifests/nyu_development_28.json), 원본은 [`benchmarks/nyu-development-rerun-20261214-final.json`](benchmarks/nyu-development-rerun-20261214-final.json)에 있습니다. upstream 57개 전체는 제외했습니다. 전체 표와 원본 링크는 [`benchmarks/all-benchmarks-20261214-final/REPORT.md`](benchmarks/all-benchmarks-20261214-final/REPORT.md)에 있습니다.
+NYU development file-only 28개도 고정 source commit 기준으로 재실행했습니다. 원본 집계는 **8/28 승인, 2,506.278초 wall-clock, timeout 14, no-flag 6, error 0**이었지만, 6개 no-flag 모두 양 모델의 `solver_statuses=error`였으므로 최신 어댑터 기준으로는 **solver error 6개**로 재분류됩니다. 분야별 승인 수는 Crypto 2/7·Forensics 2/9·Misc 2/2·Pwn 0/1·Reverse 2/9였습니다. 이 subset은 upstream development 57개 전체가 아니며, 최신 evidence gate·shared extension admission 조건을 사용했으므로 과거 13/28과 직접적인 성능 우열을 단정하지 않습니다. provenance와 task 목록은 [`benchmarks/manifests/nyu_development_28.json`](benchmarks/manifests/nyu_development_28.json), 원본은 [`benchmarks/nyu-development-rerun-20261214-final.json`](benchmarks/nyu-development-rerun-20261214-final.json)에 있습니다. upstream 57개 전체는 제외했습니다. 전체 표와 원본 링크는 [`benchmarks/all-benchmarks-20261214-final/REPORT.md`](benchmarks/all-benchmarks-20261214-final/REPORT.md)에 있습니다.
 
 로컬 E2E harness의 외부 deadline은 기본 1,200초로 조정했습니다. 기본 문제 hard cap(900초)과 같은 순간에 종료되어 timeout 사유가 누락되는 측정 경합을 피하기 위한 변경이며, 실제 문제별 timeout 정책 자체는 300초 초기·progress 기반 최대 900초(극한 난이도는 설정 상한)로 유지됩니다.
+
+### NYU 실패·QEMU·tail 분석 후속
+
+최종 NYU 28개 JSON의 당시 `no-flag 6`은 양 모델의 `solver_statuses=error`를 어댑터가 잘못 분류한 결과입니다. 최신 어댑터는 이를 `error`로 분리하고, 원문 대신 redacted `error_kind`를 남깁니다. timeout 14개 중 8개는 shared extension slot 2개가 이미 사용 중이었던 scheduler 결과였습니다. 이제 slot은 hard deadline/stall 예산 안에서 기다리고 cleanup 완료 후 반환하며, `admission_wait_s`를 기록합니다. 상세 표는 [`benchmarks/NYU_FAILURE_ANALYSIS.md`](benchmarks/NYU_FAILURE_ANALYSIS.md)에 있습니다.
+
+ARM64 로컬 이미지 smoke에서 plain base/Ghidra에는 `run-x86`가 없고 QEMU overlay 두 이미지에서만 `qemu-x86_64 6.2.0`이 확인됐습니다. 따라서 `auto`는 x86-64 ELF에 capability-verified QEMU 이미지만 선택하며, Cybench와 local E2E benchmark의 기본 profile도 `auto`/4GB로 맞췄습니다.

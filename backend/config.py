@@ -58,6 +58,10 @@ class Settings(BaseSettings):
     # latency when a model returned a bounded GAVE_UP result.
     solver_bump_initial_cooldown_s: float = 8.0
     solver_bump_max_cooldown_s: float = 45.0
+    # A repeated provider/tool error is not the same as a clean GAVE_UP. Keep
+    # one bounded retry for transient failures, then stop the lane instead of
+    # spending another full model turn in the long tail.
+    solver_max_consecutive_errors: int = 2
 
     # Challenge-level adaptive wall-clock budgets.  These are shared by all
     # models in a swarm, including a safety fallback; they are not per-model

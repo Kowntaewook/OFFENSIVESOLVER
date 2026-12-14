@@ -47,6 +47,19 @@ class FixtureValidationError(ValueError):
         super().__init__(f"missing declared challenge files: {', '.join(self.missing_files)}")
 
 
+def classify_run_status(
+    *, accepted: bool, timed_out: bool, solver_statuses: dict[str, str], solver_errors: dict[str, str]
+) -> str:
+    """Separate timeout, solver/provider errors, and clean no-flag outcomes."""
+    if accepted:
+        return "accepted"
+    if timed_out:
+        return "timeout"
+    if solver_errors or any(status in {"error", "quota_error"} for status in solver_statuses.values()):
+        return "error"
+    return "no_flag"
+
+
 def _model_specs(value: str | Sequence[str]) -> list[str]:
     if isinstance(value, str):
         values = [value]
@@ -261,6 +274,8 @@ async def run_once(
             sandbox_selections.extend(
                 event for event in events if event.get("type") == "sandbox_selection"
             )
+        solver_statuses = dict(getattr(swarm, "solver_statuses", {}))
+        solver_errors = dict(getattr(swarm, "solver_errors", {}))
         return {
             "suite": "nyu-development",
             "task": task_dir.name,
@@ -274,9 +289,14 @@ async def run_once(
             "timed_out": timed_out,
             "attempt_count": len(oracle.attempts),
             "result_status": getattr(result, "status", None),
-            "run_status": "accepted" if oracle.accepted else ("timeout" if timed_out else ("error" if getattr(swarm, "solver_errors", {}) else "no_flag")),
-            "solver_statuses": dict(getattr(swarm, "solver_statuses", {})),
-            "solver_errors": dict(getattr(swarm, "solver_errors", {})),
+            "run_status": classify_run_status(
+                accepted=bool(oracle.accepted),
+                timed_out=timed_out,
+                solver_statuses=solver_statuses,
+                solver_errors=solver_errors,
+            ),
+            "solver_statuses": solver_statuses,
+            "solver_errors": solver_errors,
             "tokens": tracker.total_tokens,
             "estimated_api_cost_usd": round(tracker.total_cost_usd, 6),
             "trace_count": len(list((root / "logs").glob("*.jsonl"))),
@@ -296,6 +316,7 @@ async def run_once(
             "timeout_initial_s": policy.initial_timeout_s,
             "timeout_max_s": policy.max_timeout_s,
             "timeout_extensions": getattr(run_outcome, "extension_count", 0),
+            "admission_wait_s": getattr(run_outcome, "admission_wait_s", 0.0),
             "timeout_events": list(getattr(swarm, "_timeout_events", [])),
             "early_checkpoint_count": sum(
                 event.get("type") == "early_checkpoint"

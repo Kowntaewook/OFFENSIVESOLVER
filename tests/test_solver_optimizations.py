@@ -347,7 +347,7 @@ def test_auto_sandbox_falls_back_without_capability_image(tmp_path: Path) -> Non
     asyncio.run(scenario())
 
 
-def test_auto_uses_ghidra_for_foreign_elf_when_qemu_is_inherited(tmp_path: Path) -> None:
+def test_auto_does_not_assume_ghidra_image_contains_qemu(tmp_path: Path) -> None:
     dist = tmp_path / "distfiles"
     dist.mkdir()
     binary = bytearray(64)
@@ -373,8 +373,9 @@ def test_auto_uses_ghidra_for_foreign_elf_when_qemu_is_inherited(tmp_path: Path)
         selected = await select_sandbox_image(
             Docker(), "auto", str(tmp_path), category="Reverse", daemon_arch="arm64"
         )
-        assert selected.image == "fuckingoffensive-sandbox-ghidra"
-        assert "validated Ghidra" in selected.reason
+        assert selected.image == "fuckingoffensive-sandbox"
+        assert selected.qemu_available is False
+        assert "QEMU" in selected.reason
 
     asyncio.run(scenario())
 

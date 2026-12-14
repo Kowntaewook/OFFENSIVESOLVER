@@ -240,6 +240,28 @@ class ChallengeSwarm:
         """Record timeout decisions without copying model content or flags."""
         self._timeout_events.append({"type": event_type, **details})
 
+    @staticmethod
+    def _error_kind(solver: SolverProtocol, result: SolverResult) -> str:
+        """Return a non-sensitive error class for benchmark diagnostics."""
+        if getattr(solver, "cyber_safety_refused", False):
+            return "cyber_safety_refusal"
+        text = " ".join(
+            str(value)
+            for value in (
+                getattr(solver, "_turn_error", ""),
+                getattr(result, "findings_summary", ""),
+            )
+        ).casefold()
+        if "context" in text and ("length" in text or "window" in text):
+            return "context_limit"
+        if any(marker in text for marker in ("quota", "rate limit", "capacity", "usage limit")):
+            return "quota_or_rate_limit"
+        if any(marker in text for marker in ("tool", "docker", "sandbox", "connection")):
+            return "tool_or_sandbox"
+        if result.status == QUOTA_ERROR:
+            return "quota_or_rate_limit"
+        return "provider_or_model"
+
     def _create_pydantic_solver(self, model_spec: str, sandbox=None, owns_sandbox: bool | None = None) -> Solver:
         """Create a Pydantic AI solver. Pass sandbox to reuse an existing container (quota fallback)."""
         solver = Solver(
@@ -344,7 +366,10 @@ class ChallengeSwarm:
             return result
         except Exception as e:
             logger.error(f"[{self.meta.name}/{model_spec}] Fatal: {e}", exc_info=True)
-            self.solver_errors[model_spec] = f"{type(e).__name__}: {e}"
+            # Keep exception details in the local log, but only persist the
+            # class in reports so provider responses, tokens, or flags cannot
+            # cross the benchmark/report boundary.
+            self.solver_errors[model_spec] = type(e).__name__
             return None
         finally:
             await solver.stop()
@@ -365,8 +390,22 @@ class ChallengeSwarm:
         await solver.start()
 
         while not self.cancel_event.is_set():
+            progress_before_turn = self._progress_seq
             result = await solver.run_until_done_or_gave_up()
             self.solver_statuses[model_spec] = result.status
+
+            if result.status in (ERROR, QUOTA_ERROR):
+                error_kind = self._error_kind(solver, result)
+                self.solver_errors.setdefault(model_spec, error_kind)
+                self._timeout_events.append({
+                    "type": "solver_result",
+                    "kind": result.status,
+                    "model": model_spec,
+                    "error_kind": error_kind,
+                    "step_count": result.step_count,
+                    "has_findings": bool(result.findings_summary),
+                    "progress_during_turn": self._progress_seq > progress_before_turn,
+                })
 
             # Only broadcast useful findings — skip errors and broken solvers
             if (result.status not in (ERROR, QUOTA_ERROR)
@@ -436,7 +475,9 @@ class ChallengeSwarm:
                 break
 
             if result.status in (GAVE_UP, ERROR):
-                self._timeout_events.append({"type": "solver_result", "kind": result.status, "model": model_spec})
+                # ERROR is retryable once for a transient provider/tool fault,
+                # but repeated ERROR turns are a tail-latency trap. The error
+                # class has already been persisted above for the report.
                 if result.step_count == 0 and result.cost_usd == 0:
                     logger.warning(
                         f"[{self.meta.name}/{model_spec}] Broken (0 steps, $0) — not bumping"
@@ -446,7 +487,8 @@ class ChallengeSwarm:
                 # Track consecutive errors — stop after 3 in a row
                 if result.status == ERROR:
                     consecutive_errors += 1
-                    if consecutive_errors >= 3:
+                    max_errors = max(1, int(getattr(self.settings, "solver_max_consecutive_errors", 2)))
+                    if consecutive_errors >= max_errors:
                         logger.warning(
                             f"[{self.meta.name}/{model_spec}] {consecutive_errors} consecutive errors — giving up"
                         )

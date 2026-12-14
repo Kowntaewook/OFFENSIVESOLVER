@@ -160,6 +160,7 @@ class Runtime:
             challenge_timeout_extension_slots=int(self.config.get("challenge_timeout_extension_slots", 2)),
             solver_bump_initial_cooldown_s=float(self.config.get("solver_bump_initial_cooldown_s", 8.0)),
             solver_bump_max_cooldown_s=float(self.config.get("solver_bump_max_cooldown_s", 45.0)),
+            solver_max_consecutive_errors=max(1, int(self.config.get("solver_max_consecutive_errors", 2))),
             container_memory_limit=self.config.get("container_memory_limit", "4g"),
             poll_interval_s=float(self.config.get("poll_interval_s", 1.5)),
             sandbox_image=self.config.get("sandbox_image", "auto"),

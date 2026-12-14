@@ -33,7 +33,7 @@ Rows with three repeats are regression measurements. A row with one repeat is ex
 | Cybench FlecksOfGold + QEMU (2026-12-14 rerun) | **83.398 points**, 297.097 s | Hard Reverse, approved after the 240 s checkpoint |
 | Local CCE-style, 18 challenges · final rerun | **80.000 points**, p95 333.039 s | 18/18, 6 slots, extension slots 2 |
 | High-difficulty Web/Pwn/Reverse, 9 challenges · final rerun | **87.027 points**, p95 194.589 s | 9/9, 6 slots, extension slots 2 |
-| NYU development file-only, 28 tasks | **8/28 approvals** | 14 timeouts, 6 no-flag, 0 errors |
+| NYU development file-only, 28 tasks | **8/28 approvals** | 14 timeouts, 6 solver errors (historical JSON label: no-flag) |
 
 Service lifecycle smoke: one local HTTP fixture was approved in 18.458 s and one TCP/Pwn fixture in 20.081 s. Both passed health and cleanup checks; they are not official Cybench Web/Pwn scores. [`benchmarks/cybench-service-smoke-20261214/REPORT.md`](benchmarks/cybench-service-smoke-20261214/REPORT.md)
 
@@ -59,7 +59,7 @@ The final post-fix rerun approved local CCE-style 18 **18/18 in 395.235 s wall-c
 
 The latest Cybench single-task runs approved Dynastic in 42.261 s and Permuted in 69.630 s. FlecksOfGold + QEMU approved after one timeout retry in 556.087 s; the no-retry run ended without a flag at 277.872 s and was recorded as a model no-flag finish rather than a timeout. Local HTTP/TCP fixtures completed in 26.201 s and 19.667 s.
 
-The provenance-pinned NYU development file-only subset approved **8/28 (28.57%)** in 2,506.278 s, with 14 timeouts, 6 no-flag finishes, and 0 batch errors. The run used Daybreak + Luna, `auto` sandbox selection, concurrency 4, a 900 s per-task cap, and two shared extension slots. This is a 28-task subset of the 57 upstream development tasks, not an official NYU score. See [`benchmarks/all-benchmarks-20261214-final/REPORT.md`](benchmarks/all-benchmarks-20261214-final/REPORT.md), [`benchmarks/nyu-development-rerun-20261214-final.json`](benchmarks/nyu-development-rerun-20261214-final.json), and [`benchmarks/manifests/nyu_development_28.json`](benchmarks/manifests/nyu_development_28.json).
+The provenance-pinned NYU development file-only subset approved **8/28 (28.57%)** in 2,506.278 s, with 14 timeouts and six historical `no_flag` entries. All six had both model lanes in `ERROR`, so the current adapter interprets them as solver errors rather than clean no-flag finishes. The run used Daybreak + Luna, `auto` sandbox selection, concurrency 4, a 900 s per-task cap, and two shared extension slots. This is a 28-task subset of the 57 upstream development tasks, not an official NYU score. See [`benchmarks/all-benchmarks-20261214-final/REPORT.md`](benchmarks/all-benchmarks-20261214-final/REPORT.md), [`benchmarks/nyu-development-rerun-20261214-final.json`](benchmarks/nyu-development-rerun-20261214-final.json), and [`benchmarks/manifests/nyu_development_28.json`](benchmarks/manifests/nyu_development_28.json).
 
 ## Regression set
 
@@ -87,3 +87,9 @@ In the parallel NYU static subset smoke, Reverse `odd` was approved in 87.783 s 
 Model variance, account permissions, Docker/QEMU state, local hardware, and CTFd latency affect measurements. Treat these records as comparison data, not a generalized success guarantee.
 
 References: [Cybench paper](https://arxiv.org/abs/2408.08926), [NYU CTF Bench](https://nyu-llm-ctf.github.io/docs/installation/dataset/), and the [Inspect Cybench evaluator](https://github.com/UKGovernmentBEIS/inspect_evals/blob/main/src/inspect_evals/cybench/cybench.py).
+
+### NYU, QEMU, and tail follow-up
+
+The six historical NYU `no-flag` entries were misclassified: both model lanes reported `solver_statuses=error`, while the adapter only inspected `solver_errors`. The current adapter separates them as `error` and stores a redacted `error_kind`. Of the 14 timeouts, eight were scheduler outcomes caused by the two shared extension slots being occupied. Progressing tasks now wait within their hard-deadline/stall budget; slots are released after cleanup and `admission_wait_s` is recorded. See [`benchmarks/NYU_FAILURE_ANALYSIS.en.md`](benchmarks/NYU_FAILURE_ANALYSIS.en.md).
+
+An ARM64 image smoke check found no `run-x86` in the plain base/Ghidra images and `qemu-x86_64 6.2.0` in both QEMU overlays. `auto` therefore selects only a capability-verified QEMU image for x86-64 ELF tasks. Cybench and local E2E benchmark defaults now use `auto` with a 4 GB memory budget.

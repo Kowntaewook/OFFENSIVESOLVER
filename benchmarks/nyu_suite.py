@@ -115,6 +115,7 @@ async def run_suite(
         "error_count": sum(report.get("run_status") == "error" for report in reports),
         "no_flag_count": sum(report.get("run_status") == "no_flag" for report in reports),
         "timeout_extension_count": sum(int(report.get("timeout_extensions") or 0) for report in reports),
+        "admission_wait_s": round(sum(float(report.get("admission_wait_s") or 0.0) for report in reports), 3),
         "sandbox_image_digests": sandbox_digests,
         "elapsed_s": round(time.monotonic() - started, 3),
         "concurrency": concurrency,

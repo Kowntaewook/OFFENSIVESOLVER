@@ -45,6 +45,11 @@ class SandboxSelection:
     image_id: str = ""
     image_architecture: str = ""
     archive_scan_limited: bool = False
+    # Capabilities are recorded from the selected image contract, not inferred
+    # from a substring in the image name.  In particular, the Ghidra image is
+    # not assumed to contain QEMU unless it was built from the QEMU overlay.
+    ghidra_available: bool = False
+    qemu_available: bool = False
 
 
 def _normalise_arch(value: str) -> str:
@@ -286,6 +291,8 @@ async def select_sandbox_image(
             needs_qemu=False,
             host_arch=_normalise_arch(daemon_arch or platform.machine()),
             available_images=(),
+            ghidra_available="ghidra" in requested.casefold(),
+            qemu_available="qemu" in requested.casefold(),
         )
 
     available = await _image_tags(docker)
@@ -307,14 +314,19 @@ async def select_sandbox_image(
     if needs_ghidra and needs_qemu and has_ghidra_qemu:
         image = GHIDRA_QEMU_IMAGE
         reason = "Reverse/binary evidence on ARM64; Ghidra+QEMU image available"
-    # The base Dockerfile already contains qemu-user-static and the amd64
-    # runtime overlay on ARM64, so a validated Ghidra image inherits QEMU too.
-    elif needs_ghidra and has_ghidra:
-        image = GHIDRA_IMAGE
-        reason = "Reverse/binary evidence; validated Ghidra image available"
     elif needs_qemu and await _image_has_capability(docker, available_short, QEMU_IMAGE, "qemu", arch):
+        # A plain Ghidra image is deliberately not selected here.  The
+        # current Ghidra Dockerfile is based on a tag that may predate the
+        # QEMU package, so treating inheritance as a runtime guarantee caused
+        # x86-64 challenges to start in a container without run-x86.
         image = QEMU_IMAGE
         reason = "x86 binary evidence on ARM64; QEMU image available (Ghidra unavailable)"
+    elif needs_ghidra and has_ghidra and not needs_qemu:
+        image = GHIDRA_IMAGE
+        reason = (
+            "Reverse/binary evidence; validated Ghidra image available"
+            + ("; QEMU unavailable" if needs_qemu else "")
+        )
     elif _image_available(available_short, BASE_IMAGE):
         image = BASE_IMAGE
         missing = []
@@ -342,4 +354,6 @@ async def select_sandbox_image(
         available_images=tuple(sorted(available_short)),
         binary_architectures=tuple(sorted(binary_arches)),
         archive_scan_limited=archive_scan_limited,
+        ghidra_available=image in {GHIDRA_IMAGE, GHIDRA_QEMU_IMAGE},
+        qemu_available=image in {QEMU_IMAGE, GHIDRA_QEMU_IMAGE},
     )

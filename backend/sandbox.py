@@ -255,6 +255,8 @@ class DockerSandbox:
                             reason=f"specialised image start failed; fell back to {self.image}",
                             image_id="",
                             image_architecture="",
+                            ghidra_available=False,
+                            qemu_available=False,
                         )
                     config["Image"] = self.image
                     config["Env"] = []
