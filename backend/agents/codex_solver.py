@@ -28,7 +28,7 @@ from backend.evidence import evidence_digest, material_tool_result
 from backend.loop_detect import LoopDetector
 from backend.models import model_id_from_spec, supports_vision
 from backend.output_types import solver_output_json_schema
-from backend.prompts import ChallengeMeta, build_prompt, continuation_prompt, list_distfiles
+from backend.prompts import ChallengeMeta, build_prompt, continuation_prompt, initial_solver_prompt, list_distfiles
 from backend.sandbox import DockerSandbox
 from backend.solver_base import CANCELLED, CORRECT_MARKERS, ERROR, FLAG_FOUND, GAVE_UP, QUOTA_ERROR, SolverResult
 from backend.tools.core import ScopedTCPClient, ScopedWebClient
@@ -775,7 +775,7 @@ class CodexSolver:
             prompt_text = continuation_prompt(self._bump_insights)
             self._bump_insights = None
         elif self._step_count == 0:
-            prompt_text = "Solve this CTF challenge."
+            prompt_text = initial_solver_prompt(self.meta)
         else:
             prompt_text = continuation_prompt()
 

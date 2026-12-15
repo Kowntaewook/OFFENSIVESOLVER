@@ -27,7 +27,7 @@ from backend.models import (
     supports_vision,
 )
 from backend.output_types import FlagFound
-from backend.prompts import ChallengeMeta, build_prompt, continuation_prompt, list_distfiles
+from backend.prompts import ChallengeMeta, build_prompt, continuation_prompt, initial_solver_prompt, list_distfiles
 from backend.sandbox import DockerSandbox
 from backend.solver_base import CANCELLED, CORRECT_MARKERS, ERROR, FLAG_FOUND, GAVE_UP, SolverResult
 from backend.tools.core import ScopedTCPClient, ScopedWebClient
@@ -282,7 +282,7 @@ class Solver:
         try:
             from pydantic_ai.usage import UsageLimits
             result = await self._agent.run(
-                "Solve this CTF challenge." if not self._messages else "Continue solving.",
+                initial_solver_prompt(self.meta) if not self._messages else "Continue solving.",
                 deps=self.deps,
                 message_history=self._messages if self._messages else None,
                 usage_limits=UsageLimits(request_limit=None),

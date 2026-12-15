@@ -29,7 +29,7 @@ from backend.evidence import evidence_digest, looks_like_workspace_write, materi
 from backend.loop_detect import LoopDetector
 from backend.models import model_id_from_spec
 from backend.output_types import solver_output_json_schema
-from backend.prompts import ChallengeMeta, build_prompt, continuation_prompt, list_distfiles
+from backend.prompts import ChallengeMeta, build_prompt, continuation_prompt, initial_solver_prompt, list_distfiles
 from backend.sandbox import DockerSandbox
 from backend.solver_base import CANCELLED, ERROR, FLAG_FOUND, GAVE_UP, QUOTA_ERROR, SolverResult
 from backend.tools.core import ScopedTCPClient, ScopedWebClient
@@ -391,7 +391,7 @@ class ClaudeSolver:
             elif self._session_id:
                 prompt = continuation_prompt()
             else:
-                prompt = "Solve this CTF challenge."
+                prompt = initial_solver_prompt(self.meta)
 
             await self._client.query(prompt)
 
