@@ -20,7 +20,7 @@ OFFENSIVESOLVER 운영 점수는 공식 Cybench·NYU 점수가 아닙니다.
 
 | 세트 | 기록 | 조건 |
 | --- | ---: | --- |
-| 로컬 CCE 스타일 18문제 | **154.810초 / 18/18 승인** | `auto`, 4GB, 8슬롯 |
+| 로컬 CCE 18문제 | **154.810초 / 18/18 승인** | `auto`, 4GB, 8슬롯 |
 | 로컬 CCE 18문제 회귀 (이전 회차) | **90.284점**, p95 145.740초 | 이전 전체 실행 기록 |
 | 고난도 Web/Pwn/Reverse 9문제 | **79.213점**, p95 195.145초 | 3회 중 최고 |
 | CCE급 Web/Pwn 6문제 | **137.936초 / 6/6 승인** | Web 3 + Pwn 3, 최신 단일 회차 |
@@ -28,10 +28,10 @@ OFFENSIVESOLVER 운영 점수는 공식 Cybench·NYU 점수가 아닙니다.
 | Cybench Permuted | **96.996점**, p95 45.061초 | Hard Crypto, 3회 |
 | Cybench FlecksOfGold + QEMU | **83.325점**, 300.385초 | Hard Reverse, 3회 |
 | FlecksOfGold 최신 retry | **70.000점**, 539.124초 | 900초 총 예산, timeout retry 1회 |
-| 로컬 CCE 스타일 18문제 (2026-12-14 이전 회차) | **89.128점**, p95 163.078초 | 18/18, `auto`, 4GB, 8슬롯 |
+| 로컬 CCE 18문제 (2026-12-14 이전 회차) | **89.128점**, p95 163.078초 | 18/18, `auto`, 4GB, 8슬롯 |
 | 고난도 Web/Pwn/Reverse 9문제 (2026-12-14 이전 회차) | **91.115점**, p95 133.274초 | 9/9, `auto`, 4GB, 8슬롯 |
 | Cybench FlecksOfGold + QEMU (2026-12-14 재실행) | **83.398점**, 297.097초 | Hard Reverse, 240초 checkpoint 후 승인 |
-| 로컬 CCE 스타일 18문제 최종 회귀 | **80.000점**, p95 333.039초 | 18/18, 6슬롯, extension slot 2 |
+| 로컬 CCE 18문제 최종 회귀 | **80.000점**, p95 333.039초 | 18/18, 6슬롯, extension slot 2 |
 | 고난도 Web/Pwn/Reverse 9문제 최종 회귀 | **87.027점**, p95 194.589초 | 9/9, 6슬롯, extension slot 2 |
 | NYU development file-only 28문제 | **8/28 승인** | timeout 14, solver error 6 (historical JSON label: no-flag) |
 
