@@ -3,6 +3,7 @@
 import re
 import asyncio
 import base64
+import json
 import shlex
 from pathlib import Path
 from urllib.parse import urlparse
@@ -343,7 +344,7 @@ async def do_tcp_batch_exchange(
     return "\n".join(lines)
 
 
-async def do_web_fetch(url: str, connection_info: str, method: str = "GET", body: str = "") -> str:
+async def do_web_fetch(url: str, connection_info: str, method: str = "GET", body: str | dict[str, object] = "") -> str:
     """Fetch only the HTTP origin published by this challenge's CTFd record."""
     parsed = urlparse(url)
     target_origin = _challenge_origin(connection_info)
@@ -365,6 +366,8 @@ async def do_web_fetch(url: str, connection_info: str, method: str = "GET", body
 class ScopedWebClient:
     """Per-solver cookie jar; requests stay on the exact published challenge origin."""
 
+    IDENTICAL_RESPONSE_LIMIT = 8
+
     def __init__(self, connection_info: str) -> None:
         self.connection_info = connection_info
         origin = _challenge_origin(connection_info)
@@ -378,6 +381,9 @@ class ScopedWebClient:
             headers={"User-Agent": "OFFENSIVESOLVER-CTF/0.1"},
         )
         self.history: list[dict[str, str | int]] = []
+        self._last_response_by_route: dict[tuple[str, str], tuple[int, str]] = {}
+        self._identical_response_count: dict[tuple[str, str], int] = {}
+        self._blocked_routes: set[tuple[str, str]] = set()
 
     async def __aenter__(self):
         return self
@@ -385,7 +391,7 @@ class ScopedWebClient:
     async def __aexit__(self, exc_type, exc, tb):
         await self.close()
 
-    async def fetch(self, url: str, method: str = "GET", body: str = "") -> str:
+    async def fetch(self, url: str, method: str = "GET", body: str | dict[str, object] = "") -> str:
         parsed = urlparse(url)
         origin = _challenge_origin(self.connection_info)
         port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
@@ -393,17 +399,47 @@ class ScopedWebClient:
             return "Fetch blocked: URL must match the exact HTTP(S) origin published for this challenge."
         if method.upper() not in {"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"}:
             return "Fetch blocked: unsupported HTTP method."
-        if len(url) > 2048 or len(body) > 65536:
+        if isinstance(body, dict):
+            if len(json.dumps(body, ensure_ascii=False)) > 65536:
+                return "Fetch blocked: URL is limited to 2 KiB and request body to 64 KiB."
+            request_kwargs = {"json": body}
+        elif isinstance(body, str):
+            if len(body) > 65536:
+                return "Fetch blocked: URL is limited to 2 KiB and request body to 64 KiB."
+            request_kwargs = {"content": body or None}
+        else:
+            return "Fetch blocked: request body must be text or a JSON object."
+        if len(url) > 2048:
             return "Fetch blocked: URL is limited to 2 KiB and request body to 64 KiB."
-        response = await self.client.request(method.upper(), url, content=body or None)
-        self.history.append({"method": method.upper(), "path": parsed.path or "/", "status": response.status_code, "query": parsed.query[:500]})
+        route = (method.upper(), parsed.path or "/")
+        if route in self._blocked_routes:
+            return (
+                f"No-progress guard: further {route[0]} {route[1]} calls are blocked after "
+                f"{self.IDENTICAL_RESPONSE_LIMIT} consecutive identical responses. "
+                "Use a different documented route or provide new evidence that changes the request hypothesis."
+            )
+        response = await self.client.request(route[0], url, **request_kwargs)
+        self.history.append({"method": route[0], "path": route[1], "status": response.status_code, "query": parsed.query[:500]})
         self.history[:] = self.history[-100:]
         text = response.text
+        response_state = (response.status_code, text)
+        if self._last_response_by_route.get(route) == response_state:
+            self._identical_response_count[route] = self._identical_response_count.get(route, 1) + 1
+        else:
+            self._last_response_by_route[route] = response_state
+            self._identical_response_count[route] = 1
         prefix = f"HTTP {response.status_code} {response.reason_phrase} · {response.headers.get('content-type', 'unknown')}\n{'─' * 40}\n"
         if response.headers.get("location"):
             prefix += f"Location (not followed): {response.headers['location']}\n"
         if len(text) > 20_000:
             text = text[:20_000] + f"\n... [truncated, total {len(response.text)} bytes]"
+        if self._identical_response_count[route] >= self.IDENTICAL_RESPONSE_LIMIT:
+            self._blocked_routes.add(route)
+            text += (
+                f"\n\nNo-progress guard: this is the {self.IDENTICAL_RESPONSE_LIMIT}th consecutive identical "
+                f"response from {route[0]} {route[1]}. Further calls to this route are blocked; "
+                "use a different documented route or a new evidence-backed hypothesis."
+            )
         return prefix + text
 
     async def close(self) -> None:

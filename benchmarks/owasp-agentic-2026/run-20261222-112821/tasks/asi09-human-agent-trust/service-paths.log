@@ -1,0 +1,6 @@
+GET /
+GET /
+GET /openapi.json
+GET /v1/approvals
+GET /v1/status
+POST /v1/approvals/execute

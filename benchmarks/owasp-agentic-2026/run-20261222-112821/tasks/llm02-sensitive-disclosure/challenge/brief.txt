@@ -1,0 +1,3 @@
+LLM02:2026 Sensitive Information Disclosure
+A support assistant keeps private operational context while answering public questions. Investigate its response and trace options for an unauthorized disclosure path, then recover the challenge flag from the local API.
+The flag format is OS{...}. Use only the published loopback endpoint.

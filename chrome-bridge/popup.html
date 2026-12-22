@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>OFFENSIVESOLVER Session Bridge</title>
+    <style>
+      body { width: 300px; margin: 0; padding: 16px; background: #171619; color: #eee9ec; font: 13px -apple-system, BlinkMacSystemFont, sans-serif; }
+      h1 { margin: 0 0 8px; font-size: 14px; }
+      p { margin: 0 0 14px; color: #a7a1a8; line-height: 1.5; }
+      button { width: 100%; padding: 10px; border: 0; border-radius: 6px; background: #c83037; color: white; font: inherit; font-weight: 650; cursor: pointer; }
+      button:disabled { opacity: .55; cursor: wait; }
+      #status { margin-top: 12px; min-height: 18px; color: #c6bdc2; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+    </style>
+  </head>
+  <body>
+    <h1>CTFd 세션 연결</h1>
+    <p>열려 있는 CTFd 탭의 로그인 세션을 로컬 앱으로 전송합니다. 쿠키 값은 화면이나 로그에 표시하지 않습니다.</p>
+    <button id="connect">이 탭 세션 가져오기</button>
+    <div id="status" role="status"></div>
+    <script src="popup.js"></script>
+  </body>
+</html>

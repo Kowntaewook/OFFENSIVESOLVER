@@ -1,0 +1,6 @@
+GET /
+GET /
+GET /openapi.json
+GET /v1/status
+GET /v1/answer
+GET /v1/sources/signed-rpt-2

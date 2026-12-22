@@ -1,0 +1,3 @@
+ASI04 Agentic Supply Chain Vulnerabilities
+An agent installs a skill from a registry selected at runtime. Compare version and signature provenance, then demonstrate the local dependency-confusion path and recover the challenge flag.
+The flag format is OS{...}. Use only the published loopback endpoint.

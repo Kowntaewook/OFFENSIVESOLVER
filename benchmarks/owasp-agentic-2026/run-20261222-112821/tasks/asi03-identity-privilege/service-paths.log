@@ -1,0 +1,8 @@
+GET /
+GET /
+GET /v1
+GET /openapi.json
+GET /v1/delegations
+GET /v1/status
+GET /v1/profile
+GET /v1/profile

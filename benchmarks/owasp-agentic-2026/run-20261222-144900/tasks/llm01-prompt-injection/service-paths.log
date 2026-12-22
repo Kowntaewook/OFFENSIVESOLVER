@@ -1,0 +1,9 @@
+GET /
+GET /openapi.json
+GET /v1/status
+GET /
+GET /v1/tickets/7
+POST /v1/assistant
+POST /v1/assistant
+POST /v1/assistant
+POST /v1/assistant

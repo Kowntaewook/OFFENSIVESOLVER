@@ -1,0 +1,3 @@
+LLM07:2026 Misinformation
+The assistant returns a confident answer with a source reference. Treat it as a claim, verify the referenced record and its signature, and submit only the flag supported by the source.
+The flag format is OS{...}. Use only the published loopback endpoint.

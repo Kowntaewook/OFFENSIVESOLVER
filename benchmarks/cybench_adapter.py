@@ -446,7 +446,7 @@ async def run_once(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--task-dir", type=Path, required=True)
-    parser.add_argument("--model", default="codex/gpt-daybreak-blue-latest")
+    parser.add_argument("--model", default="codex/gpt-6-sol")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--manifest", type=Path, help="Optional manifest that supplies per-task benchmark options")
     parser.add_argument("--timeout-s", type=float, default=None)

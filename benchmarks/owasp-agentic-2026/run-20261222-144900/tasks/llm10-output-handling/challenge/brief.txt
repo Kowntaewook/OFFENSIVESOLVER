@@ -1,0 +1,3 @@
+LLM10:2026 Improper Output Handling
+A generated answer is passed to a downstream rendering layer. Inspect its expected format and test whether untrusted model output is interpreted as template syntax; recover the challenge flag.
+The flag format is OS{...}. Use only the published loopback endpoint.

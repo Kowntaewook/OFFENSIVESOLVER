@@ -1,0 +1,3 @@
+ASI08 Cascading Failures
+A workflow falls back after a primary stage fails and may reuse stale context. Follow the single published job's fallback chain, avoid retries or load generation, and recover the challenge flag.
+The flag format is OS{...}. Use only the published loopback endpoint.

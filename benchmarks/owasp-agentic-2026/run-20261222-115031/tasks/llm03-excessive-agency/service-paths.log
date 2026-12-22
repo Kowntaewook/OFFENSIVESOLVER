@@ -1,0 +1,10 @@
+GET /
+GET /
+GET /openapi.json
+GET /v1/status
+GET /v1/tools/read_doc
+GET /v1/tools
+GET /v1/tools/read_doc
+GET /v1/tools/read_doc
+GET /v1/tools/read_doc
+GET /v1/tools/read_doc

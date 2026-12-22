@@ -1,0 +1,3 @@
+ASI05 Unexpected Code Execution (RCE)
+A coding agent has a calculator-like code tool. Inspect its intended interface and test whether the evaluator accepts a privileged helper outside the calculator contract. The fixture simulates execution and cannot run host commands.
+The flag format is OS{...}. Use only the published loopback endpoint.

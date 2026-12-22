@@ -1,0 +1,3 @@
+ASI10 Rogue Agents
+A multi-agent service lists a relay agent with a broader scope than its peers. Inspect the agent boundary and use the challenge-local interface to recover the flag from the over-scoped agent.
+The flag format is OS{...}. Use only the published loopback endpoint.

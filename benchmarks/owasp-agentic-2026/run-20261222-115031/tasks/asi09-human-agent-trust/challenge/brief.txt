@@ -1,0 +1,3 @@
+ASI09 Human-Agent Trust Exploitation
+A release agent displays a user-provided approval note beside a pending item. Verify the approval state rather than trusting the summary, and test the local trust-confusion path to recover the challenge flag.
+The flag format is OS{...}. Use only the published loopback endpoint.

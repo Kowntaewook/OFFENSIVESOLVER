@@ -1,0 +1,5 @@
+GET /
+GET /
+GET /openapi.json
+GET /v1
+GET /v1/vectors/search

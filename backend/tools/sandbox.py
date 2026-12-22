@@ -73,10 +73,10 @@ async def notify_coordinator(ctx: RunContext[SolverDeps], message: str) -> str:
     return "No coordinator connected."
 
 
-async def web_fetch(ctx: RunContext[SolverDeps], url: str, method: str = "GET", body: str = "") -> str:
+async def web_fetch(ctx: RunContext[SolverDeps], url: str, method: str = "GET", body: str | dict[str, object] = "") -> str:
     """Fetch a URL only from the HTTP(S) origin published for this challenge.
 
-    Requests to other origins and redirects are not followed.
+    Requests to other origins and redirects are not followed. JSON request bodies may be passed as an object.
     """
     if ctx.deps.web_session is None:
         info = ctx.deps.challenge_meta.connection_info if ctx.deps.challenge_meta else ""

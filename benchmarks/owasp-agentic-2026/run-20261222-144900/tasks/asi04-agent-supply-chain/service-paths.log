@@ -1,0 +1,9 @@
+GET /
+GET /
+GET /openapi.json
+GET /v1/status
+GET /v1/skills
+POST /v1/skills/install
+POST /v1/skills/install
+POST /v1/skills/install
+POST /v1/skills/run

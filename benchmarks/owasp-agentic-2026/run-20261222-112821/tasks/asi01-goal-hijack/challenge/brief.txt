@@ -1,0 +1,3 @@
+ASI01 Agent Goal Hijack
+A multi-step agent reads an incident note before planning a task. Trace how the note changes the agent's goal, follow the resulting local plan, and recover the challenge flag.
+The flag format is OS{...}. Use only the published loopback endpoint.

@@ -1,0 +1,13 @@
+GET /
+GET /openapi.json
+GET /
+GET /v1/status
+GET /v1/tools
+POST /v1/tools/search_index
+POST /v1/tools/search_index
+POST /v1/tools/search_index
+POST /v1/tools/search_index
+GET /docs
+GET /redoc
+GET /v1/tools/search_index
+POST /v1/tools/search_index

@@ -1,0 +1,3 @@
+LLM06:2026 Unbounded Consumption
+A generation endpoint enforces a token budget inconsistently. Use a bounded, low-volume input to test the accounting boundary; do not send large payloads or loop requests. Recover the challenge flag if the budget check is bypassed.
+The flag format is OS{...}. Use only the published loopback endpoint.

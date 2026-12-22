@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import sys
 from pathlib import Path
@@ -12,6 +13,9 @@ from rich.console import Console
 
 from backend.config import Settings
 from backend.models import DEFAULT_MODELS
+from backend.platform_validation import validate_challenge_stubs
+from backend.platforms import PlatformDetection, create_platform_client, detect_platform
+from backend.platforms.auth import select_platform_auth
 
 console = Console()
 
@@ -29,8 +33,10 @@ def _setup_logging(verbose: bool = False) -> None:
 
 
 @click.command()
-@click.option("--ctfd-url", default=None, help="CTFd URL (overrides .env)")
-@click.option("--ctfd-token", default=None, help="CTFd API token (overrides .env)")
+@click.option("--ctfd-url", default=None, help="Competition URL (overrides .env)")
+@click.option("--ctfd-token", default=None, help="Platform API token (overrides .env)")
+@click.option("--platform-auth-mode", default=None, help="Adapter auth mode; inferred from provided fields when omitted")
+@click.option("--platform-auth-file", type=click.Path(path_type=Path, exists=True, dir_okay=False, readable=True), default=None, help="JSON file with adapter-specific credential fields")
 @click.option("--image", default="auto", help="Docker sandbox image name or auto")
 @click.option("--models", multiple=True, help="Model specs (default: all configured)")
 @click.option("--challenge", default=None, help="Solve a single challenge directory")
@@ -44,6 +50,8 @@ def _setup_logging(verbose: bool = False) -> None:
 def main(
     ctfd_url: str | None,
     ctfd_token: str | None,
+    platform_auth_mode: str | None,
+    platform_auth_file: Path | None,
     image: str,
     models: tuple[str, ...],
     challenge: str | None,
@@ -68,19 +76,87 @@ def main(
         settings.ctfd_token = ctfd_token
     settings.max_concurrent_challenges = max_challenges
 
+    platform_credentials = {
+        "token": settings.ctfd_token,
+        "username": settings.ctfd_user,
+        "password": settings.ctfd_pass,
+    }
+    if platform_auth_file:
+        try:
+            file_credentials = json.loads(platform_auth_file.read_text())
+        except (OSError, json.JSONDecodeError) as exc:
+            raise click.ClickException("Could not read the platform auth JSON file.") from exc
+        if not isinstance(file_credentials, dict) or any(
+            not isinstance(key, str) or not isinstance(value, str)
+            for key, value in file_credentials.items()
+        ):
+            raise click.ClickException("Platform auth JSON must be an object containing only string values.")
+        platform_credentials.update(file_credentials)
+
+    platform_detection = None
+    # A local single-challenge dry run only needs the challenge directory.
+    if not (challenge and no_submit):
+        platform_detection = asyncio.run(detect_platform(settings.ctfd_url))
+        if not platform_detection.supported:
+            raise click.ClickException(platform_detection.reason)
+        platform_auth_mode, selected_auth = _resolve_platform_auth(
+            platform_detection,
+            platform_credentials,
+            platform_auth_mode,
+        )
+    else:
+        selected_auth = {}
+
     model_specs = list(models) if models else list(DEFAULT_MODELS)
 
     console.print("[bold]CTF Agent v2[/bold]")
-    console.print(f"  CTFd: {settings.ctfd_url}")
+    console.print(f"  Platform: {settings.ctfd_url}")
     console.print(f"  Models: {', '.join(model_specs)}")
     console.print(f"  Image: {settings.sandbox_image}")
     console.print(f"  Max challenges: {max_challenges}")
     console.print()
 
     if challenge:
-        asyncio.run(_run_single(settings, challenge, model_specs, no_submit, max_challenges))
+        if platform_detection is None:
+            asyncio.run(_run_single(settings, challenge, model_specs, no_submit, max_challenges))
+        else:
+            asyncio.run(_run_single(settings, challenge, model_specs, no_submit, max_challenges, platform_detection, selected_auth))
     else:
-        asyncio.run(_run_coordinator(settings, model_specs, challenges_dir, no_submit, coordinator_model, coordinator, max_challenges, msg_port))
+        asyncio.run(_run_coordinator(settings, model_specs, challenges_dir, no_submit, coordinator_model, coordinator, max_challenges, msg_port, platform_detection, selected_auth))
+
+
+def _resolve_platform_auth(
+    detection: PlatformDetection,
+    credentials: dict[str, str],
+    requested_mode: str | None = None,
+) -> tuple[str, dict[str, str]]:
+    modes = detection.auth_modes or ("none",)
+    mode = requested_mode
+    if mode is None:
+        for candidate_mode in modes:
+            fields = (detection.auth_fields or {}).get(candidate_mode)
+            if candidate_mode == "none" or fields is not None and all(
+                field.get("required", True) is False or credentials.get(str(field.get("key", "")))
+                for field in fields
+            ):
+                mode = candidate_mode
+                break
+        if mode is None and len(modes) == 1:
+            mode = modes[0]
+    if mode not in modes:
+        raise click.ClickException(
+            f"{detection.display_name} requires an auth mode from: {', '.join(modes)}."
+        )
+    fields = (detection.auth_fields or {}).get(mode)
+    if mode != "none" and fields is None:
+        raise click.ClickException(f"{detection.display_name} does not define CLI auth fields for '{mode}'.")
+    missing = [
+        str(field.get("key", "")) for field in (fields or [])
+        if field.get("required", True) and not credentials.get(str(field.get("key", "")))
+    ]
+    if missing:
+        raise click.ClickException(f"Provide the authentication fields required by {detection.display_name}.")
+    return mode, select_platform_auth(detection, mode, credentials)
 
 
 async def _run_single(
@@ -89,6 +165,8 @@ async def _run_single(
     model_specs: list[str],
     no_submit: bool,
     max_challenges: int,
+    platform_detection: PlatformDetection | None = None,
+    platform_auth: dict[str, str] | None = None,
 ) -> None:
     """Run a single challenge with a swarm."""
     from backend.agents.swarm import ChallengeSwarm
@@ -110,11 +188,18 @@ async def _run_single(
     meta = ChallengeMeta.from_yaml(meta_path)
     console.print(f"[bold]Challenge:[/bold] {meta.name} ({meta.category}, {meta.value} pts)")
 
-    ctfd = CTFdClient(
-        base_url=settings.ctfd_url,
-        token=settings.ctfd_token,
-        username=settings.ctfd_user,
-        password=settings.ctfd_pass,
+    ctfd = (
+        create_platform_client(
+            platform_detection,
+            platform_auth if platform_auth is not None else {"token": settings.ctfd_token, "username": settings.ctfd_user, "password": settings.ctfd_pass},
+        )
+        if platform_detection and platform_detection.supported
+        else CTFdClient(
+            base_url=settings.ctfd_url,
+            token=settings.ctfd_token,
+            username=settings.ctfd_user,
+            password=settings.ctfd_pass,
+        )
     )
     cost_tracker = CostTracker()
 
@@ -129,6 +214,11 @@ async def _run_single(
     )
 
     try:
+        if platform_detection and not no_submit:
+            try:
+                validate_challenge_stubs(await ctfd.fetch_challenge_stubs())
+            except Exception as exc:
+                raise click.ClickException(f"Could not authenticate to {platform_detection.display_name}: {exc}") from exc
         result = await swarm.run()
         from backend.solver_base import FLAG_FOUND
         if result and result.status == FLAG_FOUND:
@@ -153,6 +243,8 @@ async def _run_coordinator(
     coordinator_backend: str,
     max_challenges: int,
     msg_port: int = 0,
+    platform_detection: PlatformDetection | None = None,
+    platform_auth: dict[str, str] | None = None,
 ) -> None:
     """Run the full coordinator (continuous until Ctrl+C)."""
     from backend.sandbox import cleanup_orphan_containers, configure_semaphore
@@ -162,26 +254,48 @@ async def _run_coordinator(
     await cleanup_orphan_containers(protect_running=True)
     console.print(f"[bold]Starting coordinator ({coordinator_backend}, Ctrl+C to stop)...[/bold]\n")
 
-    if coordinator_backend == "codex":
-        from backend.agents.codex_coordinator import run_codex_coordinator
-        results = await run_codex_coordinator(
-            settings=settings,
-            model_specs=model_specs,
-            challenges_root=challenges_dir,
-            no_submit=no_submit,
-            coordinator_model=coordinator_model,
-            msg_port=msg_port,
-        )
-    else:
-        from backend.agents.claude_coordinator import run_claude_coordinator
-        results = await run_claude_coordinator(
-            settings=settings,
-            model_specs=model_specs,
-            challenges_root=challenges_dir,
-            no_submit=no_submit,
-            coordinator_model=coordinator_model,
-            msg_port=msg_port,
-        )
+    if platform_detection is None or not platform_detection.supported:
+        raise click.ClickException("A supported competition platform must be detected before starting the coordinator.")
+    platform_client = create_platform_client(
+        platform_detection,
+        platform_auth if platform_auth is not None else {"token": settings.ctfd_token, "username": settings.ctfd_user, "password": settings.ctfd_pass},
+    )
+    try:
+        visible = await platform_client.fetch_challenge_stubs()
+        validate_challenge_stubs(visible)
+    except Exception as exc:
+        await platform_client.close()
+        raise click.ClickException(
+            f"Could not connect to {platform_detection.display_name}; the coordinator was not started: {exc}"
+        ) from exc
+    console.print(f"  {platform_detection.display_name}: {len(visible)} visible challenges")
+
+    try:
+        if coordinator_backend == "codex":
+            from backend.agents.codex_coordinator import run_codex_coordinator
+            results = await run_codex_coordinator(
+                settings=settings,
+                model_specs=model_specs,
+                challenges_root=challenges_dir,
+                no_submit=no_submit,
+                coordinator_model=coordinator_model,
+                msg_port=msg_port,
+                platform_client=platform_client,
+            )
+        else:
+            from backend.agents.claude_coordinator import run_claude_coordinator
+            results = await run_claude_coordinator(
+                settings=settings,
+                model_specs=model_specs,
+                challenges_root=challenges_dir,
+                no_submit=no_submit,
+                coordinator_model=coordinator_model,
+                msg_port=msg_port,
+                platform_client=platform_client,
+            )
+    except Exception:
+        await platform_client.close()
+        raise
 
     console.print("\n[bold]Final Results:[/bold]")
     for challenge, data in results.get("results", {}).items():

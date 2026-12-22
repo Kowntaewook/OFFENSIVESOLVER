@@ -1,0 +1,8 @@
+GET /
+GET /
+GET /openapi.json
+GET /v1/plugins/manifest
+GET /v1/status
+POST /v1/plugins/load
+POST /v1/plugins/load
+POST /v1/plugins/load

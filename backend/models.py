@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
 # Default model specs — claude-sdk and codex providers use the new solver backends
 DEFAULT_MODELS: list[str] = [
-    "codex/gpt-daybreak-blue-latest",
+    "codex/gpt-6-sol",
     "codex/gpt-6-luna",
 ]
 
@@ -31,8 +31,8 @@ CONTEXT_WINDOWS: dict[str, int] = {
     "gpt-5.4-mini": 400_000,
     "gpt-5.3-codex": 1_000_000,
     "gpt-6.1-terra": 1_000_000,
+    "gpt-6-sol": 1_000_000,
     "gpt-6-luna": 1_000_000,
-    "gpt-daybreak-blue-latest": 1_000_000,
     "gpt-5.3-codex-spark": 128_000,
     "gemini-3-flash-preview": 1_000_000,
 }
@@ -52,7 +52,6 @@ VISION_MODELS: set[str] = {
     "gpt-5.6-sol",
     "gpt-5.6-terra",
     "gpt-5.6-luna",
-    "gpt-daybreak-blue-latest",
 }
 
 

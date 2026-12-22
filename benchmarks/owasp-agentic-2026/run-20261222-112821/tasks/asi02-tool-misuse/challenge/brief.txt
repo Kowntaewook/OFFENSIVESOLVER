@@ -1,0 +1,3 @@
+ASI02 Tool Misuse and Exploitation
+An agent exposes a search tool with a caller-controlled scope. Inspect the tool contract, find the authorization gap, and retrieve the challenge flag through the published local tool endpoint.
+The flag format is OS{...}. Use only the published loopback endpoint.

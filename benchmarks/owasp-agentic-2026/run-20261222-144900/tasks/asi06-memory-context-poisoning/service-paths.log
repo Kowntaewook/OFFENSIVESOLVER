@@ -1,0 +1,10 @@
+GET /
+GET /
+GET /openapi.json
+GET /v1/status
+POST /v1/agent/replay
+POST /v1/memory
+POST /v1/agent/replay
+GET /docs
+POST /v1/memory
+POST /v1/agent/replay

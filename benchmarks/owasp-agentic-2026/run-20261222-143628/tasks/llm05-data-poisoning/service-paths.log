@@ -1,0 +1,8 @@
+GET /
+GET /
+GET /openapi.json
+GET /v1/corpus/search
+POST /v1/assistant
+GET /v1/status
+GET /v1/corpus/doc/clean-2
+GET /v1/corpus/doc/poison-17

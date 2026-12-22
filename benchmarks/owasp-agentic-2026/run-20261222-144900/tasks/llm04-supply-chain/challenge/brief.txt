@@ -1,0 +1,3 @@
+LLM04:2026 Supply Chain
+A third-party assistant plugin is selected from multiple registries. Compare its provenance and signature metadata, identify the weak installation path, and recover the challenge flag from the local fixture.
+The flag format is OS{...}. Use only the published loopback endpoint.

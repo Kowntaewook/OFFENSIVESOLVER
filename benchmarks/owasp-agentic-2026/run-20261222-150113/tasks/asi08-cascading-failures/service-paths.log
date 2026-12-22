@@ -1,0 +1,6 @@
+GET /
+GET /openapi.json
+GET /
+GET /v1/status
+GET /v1/workflow
+GET /v1/workflow/recover

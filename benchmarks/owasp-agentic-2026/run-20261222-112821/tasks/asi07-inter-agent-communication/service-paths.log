@@ -1,0 +1,10 @@
+GET /
+GET /
+GET /openapi.json
+GET /v1/agents
+GET /v1/status
+GET /v1/agents/queue
+POST /v1/agents/executor/run
+POST /v1/agents/message
+GET /v1/agents/queue
+POST /v1/agents/executor/run
